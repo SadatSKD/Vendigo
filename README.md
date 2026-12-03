@@ -1,359 +1,269 @@
-# Vending Machine
+# Vendigo – Vending Machine Management System
 
-A Laravel-based Application for managing a virtual vending machine system. This application handles product management, user authentication, and purchase transactions.
+**Vendigo** is a lightweight, web-based vending machine operations management system designed for small-scale vending machine operators managing approximately 5–50 machines.
 
-## Features
+The system simplifies daily vending operations by providing centralized machine monitoring, inventory management, low-stock alerts, replenishment tracking, fault reporting, notifications, and sales analytics.
 
--   Token-based Authentication using Laravel Sanctum
--   Session-based Authentication using Laravel Breeze
--   Product Management (CRUD operations)
--   Purchase Transaction System
--   Role-based Access Control
--   Pagination Support
--   Error Handling with Consistent Responses
--   Postman Collection for API Testing
+Vendigo aims to replace manual spreadsheets, paper records, and disconnected workflows with a centralized platform that helps operators monitor machines, manage staff responsibilities, and make informed operational decisions.
 
-## Project Overview
+## Key Features
 
-The project is a Laravel-based application for managing a virtual vending machine system. It handles product management, user authentication, and purchase transactions. The project includes features such as token-based authentication, role-based access control, and error handling with consistent responses.
+### 1. Machine Management
+- Add, edit, and deactivate vending machines.
+- Store machine information, including location, model, and contact person.
+- Select and manage machine locations using Google Maps API.
+- Configure product slots and machine capacities.
 
-### Key Components
+### 2. Machine Status Dashboard
+- Monitor machine conditions through a centralized dashboard.
+- Display machine statuses:
+  - Normal
+  - Out of Stock
+  - Offline
+  - Needs Restocking
+- Filter machines by status.
+- Automatically refresh machine status based on stock and reporting data.
 
-1. **Authentication**:
+### 3. Inventory and Stock Management
+- Record stock quantities for individual machines.
+- Support manual stock entry and API-based stock updates.
+- Maintain timestamped stock records.
+- Configure low-stock thresholds per machine or item.
+- Automatically identify machines requiring replenishment.
 
-    - API: The project uses Laravel Sanctum for token-based authentication (`/api/login`)
-    - Web: Laravel Breeze handles web authentication with session-based login (`/login`)
+### 4. Low Stock Alerts
+- Automatically detect low-stock and out-of-stock conditions.
+- Display alerts on the dashboard.
+- Configure stock thresholds.
+- Notify relevant staff when replenishment is required.
 
-2. **Product Management**:
+### 5. Offline Machine Detection
+- Detect machines that stop reporting data.
+- Configure the maximum allowed reporting interval.
+- Automatically mark machines as offline when they exceed the configured time limit.
+- Trigger notifications for offline machines.
 
-    - API: Full CRUD operations via RESTful endpoints (`/api/products`)
-    - Web: Admin interface for product management with forms and views (`/products`)
+### 6. Replenishment Management
+- Generate replenishment tasks based on machine stock levels.
+- Identify machines requiring restocking.
+- Suggest required items and replenishment quantities.
+- Allow operators to edit and assign replenishment tasks.
+- Track task completion.
 
-3. **Purchase Transactions**:
+### 7. Replenisher Mobile Page
+- Provide a mobile-friendly interface for field staff.
+- Display daily assigned replenishment tasks.
+- Allow replenishers to mark completed items.
+- Integrate Google Directions API to display routes to assigned machines.
 
-    - API: Purchase endpoints with validation (`/api/products/{id}/purchase`)
-    - Web: Interactive purchase forms with real-time validation (`/products/{id}/purchase`)
+### 8. Replenishment History
+- Maintain records of completed replenishment activities.
+- Track replenishment time, assigned staff, and item quantities.
+- Search and filter records by machine, replenisher, and date.
 
-4. **Role-based Access Control**:
-    - API: Token-based permissions for admin/user roles
-    - Web: Session-based middleware restricting access by user roles
+### 9. Machine Fault Reporting and Management
+- Allow users to report machine faults.
+- Record fault type, description, machine, and severity.
+- Support fault handling through the following workflow:
 
-### Flow Explanation
+  **Reported → Assigned → Resolved → Closed**
 
-#### 1. **Authentication**
+- Allow operators to assign fault handlers.
+- Maintain resolution notes and fault history.
 
--   **Routes**: Defined in `web.php` and `api.php`
+### 10. Sales Management and Analytics
+- Import sales records through CSV uploads.
+- Support manual sales data entry.
+- Validate imported sales records and report errors.
+- Display the top 10 machines by revenue.
+- Display the top 10 products by sales volume.
+- Provide date-range filtering for analytics.
 
-    -   **Web Routes**:
-        -   Users can login via `/login` using **Laravel Breeze** session-based authentication
-        -   Users can register via `/register` and logout via `/logout`
-    -   **API Routes**:
-        -   Login using `/api/login` for token generation
-        -   Logout using `/api/logout` to invalidate token
+### 11. Notification System
+- Provide in-app and email notifications.
+- Notify users about:
+  - Low-stock conditions.
+  - Offline machines.
+  - Fault assignments.
+- Maintain a notification inbox with read/unread status.
 
--   **Controller**: `AuthController` handles API token-based authentication
+### 12. Activity Audit Log
+- Automatically record important system activities.
+- Track user actions, timestamps, and affected records.
+- Maintain logs for:
+  - Login activities.
+  - Machine information updates.
+  - Stock and sales imports.
+  - Replenishment task completion.
+  - Fault status changes.
+  - Permission and settings changes.
+- Allow administrators to search and filter audit records.
 
-    -   **login**: POST `/api/login` - Validates credentials and returns Sanctum token
-    -   **logout**: POST `/api/logout` - Revokes current Sanctum token
+### 13. Administrator Settings and Data Export
+- Manage merchant and business information.
+- Configure default low-stock thresholds.
+- Configure offline detection time limits.
+- Manage employee accounts and permissions.
+- Export machine, stock, sales, and fault data to CSV or Google Sheets.
 
--   **Authentication Flow**:
-    -   Web: Uses session-based auth with login forms
-    -   API: Uses token-based auth with Sanctum
+## User Roles
 
-#### 2. **Product Management**
+Vendigo supports three primary user roles:
 
--   **Routes**: Defined in web.php and `api.php`.
+| Role | Responsibilities |
+|---|---|
+| Administrator | Manages merchant settings, employees, permissions, and data exports. Has full system access. |
+| Operator | Monitors machine status, stock, and sales; manages machines; assigns and closes faults; views analytics. |
+| Replenisher | Views daily restocking tasks, completes replenishment activities, and reports machine faults. |
 
-    -   **Web Routes**:
-        -   Admins can manage products (list, create, edit, update, delete) via routes like `/products`, `/products/create`, `/products/{id}/edit`, etc.
-        -   Users can view and purchase products via routes like `/products/{id}/purchase`.
-    -   **API Routes**:
-        -   Similar CRUD operations and purchase functionality are available via API endpoints like `/api/products`, `/api/products/{id}`, `/api/products/{id}/purchase`, etc.
+## Technology Stack
 
--   **Controller**: `ProductController` handles the logic for product management.
+| Component | Technology |
+|---|---|
+| Backend | PHP 8.2+ |
+| Framework | Laravel |
+| Frontend | Blade |
+| Styling | Tailwind CSS 3.x |
+| Database | MySQL 8.0 |
+| ORM | Eloquent ORM |
+| Deployment | Laravel Forge |
+| Version Control | Git and GitHub |
 
-    -   **index**: Lists products with pagination and sorting functionality via `sort` and `direction` query parameters.
-    -   **create**: Shows the form for creating a new product.
-    -   **store**: Stores a newly created product.
-    -   **edit**: Shows the form for editing a product.
-    -   **update**: Updates an existing product.
-    -   **destroy**: Deletes a product.
-    -   **purchaseView**: Shows the form for purchasing a product.
-    -   **purchase**: Handles the purchase of a product, including validation, updating product quantity, and logging the transaction.
+## External API Integrations
 
--   **Controller**: `ApiProductController` handles API-side product management.
-    -   **apiIndex**: GET `/api/products` - Lists products with pagination
-    -   **apiShow**: GET `/api/products/{id}` - Shows specific product details
-    -   **apiStore**: POST `/api/products` - Creates new product (admin only)
-    -   **apiUpdate**: PUT `/api/products/{id}` - Updates existing product
-    -   **apiDestroy**: DELETE `/api/products/{id}` - Removes product
-    -   **apiPurchase**: POST `/api/products/{id}/purchase` - Handles product purchase with validation, database transaction, and error handling
+Vendigo integrates external services to support its operational features.
 
-#### 3. **Purchase Transactions**
+| API | Purpose |
+|---|---|
+| Google Maps API | Select and store vending machine locations on an interactive map. |
+| Twilio SendGrid Email API | Send email notifications for low stock, offline machines, and fault assignments. |
+| Google Directions API | Display routes from replenishers' locations to assigned machines. |
+| Google Sheets API | Export machine, inventory, sales, and fault data to Google Sheets. |
 
--   **Routes**: Defined in web.php and `api.php`.
+## System Modules
 
-    -   **Web Routes**:
-        -   Users can view and purchase products via routes like `/products/{id}/purchase`.
-    -   **API Routes**:
-        -   Similar functionality is available via API endpoints like `/api/products/{id}/purchase`.
+The project is organized into three major development modules.
 
-#### 4. **Role-based Access Control**
+### Module 1 – Machine and Inventory Management
+- Machine Management
+- Stock Entry
+- Machine Status Dashboard
+- Low Stock Alerts
 
--   **Middleware**: `RoleMiddleware` ensures that only users with the appropriate roles can access certain routes.
-    -   **User Role**: Can view and purchase products.
-    -   **Admin Role**: Can manage products and view transactions.
+### Module 2 – Offline Monitoring and Replenishment
+- Offline Detection
+- Replenishment Task Generation
+- Replenisher Mobile Page
+- Replenishment History
 
-#### 5. **Error Handling**
+### Module 3 – Fault Management, Analytics and Administration
+- Machine Fault Reporting
+- Fault Handling Workflow
+- Simple Analytics
+- Notification System
+- Sales Data Entry
+- Product Catalog and Slot Configuration
+- Activity Audit Log
+- Administrator Settings and Data Export
 
--   **Consistent Responses**: The API returns consistent error responses in a JSON format with appropriate HTTP status codes.
+## Common System Workflows
 
-#### 6. **Testing**
+- **Registration and Authentication:** Secure merchant registration and login/logout for administrators and employees.
+- **Role and Profile Management:** Administrators create employee accounts, assign roles, and manage permissions. Users can update their own profiles.
+- **Stock Monitoring:** Machine stock information is recorded and monitored to identify low-stock conditions.
+- **Replenishment Workflow:** Low-stock alerts generate tasks that operators assign to replenishers for completion.
+- **Fault Resolution:** Machine faults are reported, assigned to handlers, resolved, and closed by operators.
 
--   **Unit Tests**: `ProductControllerTest` includes tests for various scenarios like guest access, user purchase, admin product management, etc.
--   **Running Tests**: Use `php artisan test` to run the test suite.
+## Installation and Setup
 
-## Requirements
+### Prerequisites
+- PHP 8.2 or higher
+- Composer
+- MySQL 8.0
+- Node.js and npm
+- Laravel-compatible local development environment
 
--   PHP 8.2 or higher
--   Composer
--   MySQL 5.7 or higher
--   Laravel 12.x
-
-## Installation
+### Setup Instructions
 
 1. Clone the repository:
 
 ```bash
-git clone https://github.com/etharrra/vending-machine-php.git
-cd vending-machine-php
+git clone https://github.com/Brighthulk91/vendigo-vending-machine.git
+cd vendigo-vending-machine
 ```
 
-2. Install dependencies:
+2. Install PHP dependencies:
 
 ```bash
 composer install
 ```
 
-3. Copy the environment file:
+3. Create the environment configuration:
 
 ```bash
 cp .env.example .env
 ```
 
-4. Configure your database settings in `.env`
+4. Configure the MySQL database in `.env`:
 
-5. Generate application key:
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=vendigo
+DB_USERNAME=root
+DB_PASSWORD=
+```
+
+5. Generate the application key:
 
 ```bash
 php artisan key:generate
 ```
 
-6. Run migrations:
+6. Run database migrations:
 
 ```bash
 php artisan migrate
 ```
 
-7. Start the development server:
+7. Install frontend dependencies:
+
+```bash
+npm install
+```
+
+8. Build frontend assets:
+
+```bash
+npm run build
+```
+
+9. Start the Laravel development server:
 
 ```bash
 php artisan serve
 ```
 
-## API Documentation
+10. Open the application:
 
-### Authentication
-
-#### Login
-
-```
-POST /api/login
+```text
+http://127.0.0.1:8000
 ```
 
-Request body:
+## Project Objectives
 
-```json
-{
-    "email": "user@example.com",
-    "password": "password"
-}
-```
+Vendigo focuses on making vending machine operations more manageable and efficient for small-scale operators by:
 
-### Products
+- Reducing manual inventory tracking.
+- Identifying machines that require restocking or maintenance.
+- Improving replenishment planning and staff coordination.
+- Tracking machine faults from reporting to resolution.
+- Providing better visibility into sales performance.
+- Centralizing operational data and administrative activities.
 
-#### List Products
+---
 
-```
-GET /api/products
-Authorization: Bearer {token}
-```
+**Vendigo – Vending Machine Management System**
 
-#### Get Single Product
-
-```
-GET /api/products/{id}
-Authorization: Bearer {token}
-```
-
-#### Create Product
-
-```
-POST /api/products
-Authorization: Bearer {token}
-```
-
-Request body:
-
-```json
-{
-    "name": "Product Name",
-    "price": 1.99,
-    "quantity_available": 10
-}
-```
-
-#### Update Product
-
-```
-PUT /api/products/{id}
-Authorization: Bearer {token}
-```
-
-#### Delete Product
-
-```
-DELETE /api/products/{id}
-Authorization: Bearer {token}
-```
-
-#### Purchase Product
-
-```
-POST /api/products/{id}/purchase
-Authorization: Bearer {token}
-```
-
-Request body:
-
-```json
-{
-    "quantity": 1
-}
-```
-
-### Transactions
-
-#### List Transactions
-
-```
-GET /api/transactions
-Authorization: Bearer {token}
-```
-
-#### Get Single Transaction
-
-```
-GET /api/transactions/{id}
-Authorization: Bearer {token}
-```
-
-## Authorization
-
-The API uses two types of abilities for access control:
-
--   `crud:true` - Allows CRUD operations on products and viewing transactions
--   `purchase:true` - Allows purchasing products
-
-## Error Handling
-
-The API returns consistent error responses in the following format:
-
-```json
-{
-    "status": "error",
-    "message": "Error description",
-    "errors": {
-        "field": ["Error detail"]
-    }
-}
-```
-
-Common HTTP status codes:
-
--   200: Success
--   201: Created
--   400: Bad Request
--   401: Unauthorized
--   403: Forbidden
--   404: Not Found
--   422: Validation Error
--   500: Server Error
-
-## Testing
-
-Run the test suite:
-
-```bash
-php artisan test
-```
-
-## Postman Collection
-
-A Postman collection is included in the repository (`VendingMachine.postman_collection.json`) for testing the API endpoints.
-
-## Vendigo: Low Stock Alerts & Replenishment
-
-This project now includes two Vendigo operations modules built on the existing Laravel application:
-
-- **Low Stock Alerts:** automatic alert synchronization, active/acknowledged/resolved states, low/out-of-stock severity, machine and item filters, and threshold settings.
-- **Threshold settings:** merchant default, machine-level threshold, and per-item override. Priority is item override → machine threshold → merchant default. An alert is raised when stock is less than or equal to the effective threshold.
-- **Replenishment:** generate pending restock tasks from active alerts, assign a task to a user, record quantities before/added/after, complete the task, and update the machine's stock.
-- **Replenishment history:** searchable/filterable records, detail pages, summary metrics, and CSV export.
-- **Machine setup:** add a machine and initialize the products, quantities, and capacities tracked at that machine.
-
-### Apply the update to an existing local installation
-
-1. Keep your existing `.env` file and database credentials. Do not replace it with `.env.example`.
-2. Extract/merge this updated project into your existing project folder.
-3. Run the new database migrations:
-
-   ```bash
-   php artisan migrate
-   ```
-
-4. Install/update frontend dependencies and compile the CSS/JS:
-
-   ```bash
-   npm install
-   npm run build
-   ```
-
-5. Start the Laravel server as usual:
-
-   ```bash
-   php artisan serve
-   ```
-
-### First-time module setup
-
-1. Sign in with an administrator account.
-2. Add products in **Stock Entry** if the database has no products yet.
-3. Open **Machines → Add machine** and create a machine. Set initial quantities and capacities for the products loaded in it.
-4. Open **Low Stock Alert → Threshold Settings** to configure the merchant default, machine threshold, or item override.
-5. The Low Stock Alerts page synchronizes alert records against the latest machine stock. Generate replenishment tasks from the alerts page or replenishment page.
-6. Open a pending task, assign it to a user, then complete it to record the restock and update the machine stock.
-
-### Notes and current scope
-
-- Machine-level stock is stored separately from the legacy global `products.quantity_available` field. Existing customer purchase flows continue to use the legacy global product quantity; they are not yet tied to a particular vending machine.
-- This implementation covers the requested low-stock alert and replenishment-history slice. Offline monitoring, email notifications, Google Maps/Directions, sales analytics, and the simulator remain separate project features.
-- Existing registered users keep their current `admin` or `user` role. The `role` field is mass-assignable so the existing administrator seeder can correctly create an admin account. If your database was seeded before this fix, verify that your intended administrator has `role = admin` before using admin-only screens; do not rely on the default role of newly registered users. Administrators manage machine setup and threshold/task generation; pending replenishment tasks can be completed by the assigned user or an administrator.
-
-
-## Vendigo UI & review updates (Low Stock Alerts / Replenishment History)
-
-- Styling is now Tailwind-only (`resources/css/app.css` + `tailwind.config.js` theme colours `ink-*` and `brand-*`), mobile-first: slide-over menu on phones, tables turn into stacked cards below `md`, filters reflow by breakpoint.
-- Roles: `admin` and `operator` manage thresholds, acknowledge alerts, generate and assign tasks; `replenisher`/`user` complete tasks assigned to them.
-- Demo data: `php artisan db:seed` (or `--class=VendigoDemoSeeder`). Extra logins: `operator@gmail.com`, `replenisher@gmail.com` (password `12345678`).
-- Tests: `php artisan test` (SQLite in-memory).
+*A smarter and simpler way to manage vending machine operations.*
