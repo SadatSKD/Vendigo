@@ -1,0 +1,77 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ------------------------------------------------------------------
+   Vendigo design system — Tailwind utilities, composed with @apply.
+   Mobile-first: the base styles target phones, md:/lg: enhance upward.
+------------------------------------------------------------------- */
+@layer base {
+    [x-cloak] { display: none !important; }
+    html { @apply scroll-smooth; }
+    body { @apply min-h-screen bg-ink-950 font-sans text-sm text-zinc-100 antialiased; }
+}
+
+@layer components {
+    /* Buttons */
+    .btn { @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2.5 text-[11px] font-black uppercase italic tracking-wide no-underline transition duration-150 hover:-translate-y-px hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:pointer-events-none disabled:opacity-50; }
+    .btn-sm { @apply px-3 py-1.5 text-[10px]; }
+    .btn-lime { @apply bg-brand-lime text-black; }
+    .btn-purple { @apply bg-brand-purple text-white; }
+    .btn-pink { @apply bg-brand-pink text-white; }
+    .btn-teal { @apply bg-brand-teal text-teal-950; }
+    .btn-dark { @apply bg-ink-500 text-zinc-200; }
+
+    /* Surfaces */
+    .panel { @apply overflow-hidden rounded-2xl border border-ink-500 bg-ink-800; }
+    .stat-card { @apply rounded-2xl border border-ink-500 bg-ink-600 p-4 sm:p-5; }
+    .stat-label { @apply block text-[10px] font-black uppercase italic tracking-wide text-zinc-400; }
+    .stat-value { @apply mt-2 block text-2xl font-black leading-none sm:text-3xl; }
+
+    /* Status pills */
+    .pill { @apply inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-black uppercase italic; }
+    .pill-warning { @apply bg-orange-950 text-brand-orange; }
+    .pill-danger { @apply bg-red-950 text-red-400; }
+    .pill-good { @apply bg-emerald-950 text-brand-green; }
+    .pill-info { @apply bg-sky-950 text-sky-400; }
+
+    /* Forms */
+    .field { @apply block min-h-[2.5rem] w-full rounded-lg border border-ink-400 bg-ink-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-brand-lime focus:ring-1 focus:ring-brand-lime; }
+    .field-label { @apply flex flex-col gap-1.5 text-[10px] font-black uppercase tracking-wide text-zinc-400; }
+    .text-link { @apply text-[11px] font-black uppercase tracking-wide text-brand-teal no-underline hover:underline; }
+
+    /* Flash messages */
+    .flash { @apply mb-4 rounded-lg border px-4 py-3 text-xs; }
+    .flash-success { @apply border-emerald-800 bg-emerald-950 text-emerald-300; }
+    .flash-error { @apply border-red-800 bg-red-950 text-red-300; }
+
+    /* Pagination */
+    .pg { @apply inline-flex min-h-[2rem] min-w-[2rem] items-center justify-center rounded-md bg-ink-500 px-2.5 text-[11px] font-bold text-zinc-200 no-underline transition hover:bg-ink-400; }
+    .pg-current { @apply bg-brand-lime text-black hover:bg-brand-lime; }
+    .pg-off { @apply pointer-events-none opacity-40; }
+
+    /* Sidebar links */
+    .side-link { @apply flex items-center gap-3 rounded-full px-3 py-2.5 text-[11px] font-black uppercase italic tracking-wide text-zinc-300 no-underline transition hover:bg-ink-500 hover:text-white; }
+    .side-link-active { @apply bg-ink-500 text-white; }
+
+    /*
+     * Responsive table: a normal table from md: upward; below md every row
+     * becomes a stacked card and each cell prints its column name (data-label).
+     */
+    .rtable { @apply block w-full text-xs md:table; }
+    .rtable thead { @apply hidden bg-teal-800 md:table-header-group; }
+    .rtable tbody { @apply block md:table-row-group; }
+    .rtable th { @apply whitespace-nowrap px-4 py-3 text-left text-[10px] font-black uppercase italic text-white; }
+    .rtable tbody tr { @apply block border-b border-ink-500 px-4 py-3 last:border-b-0 hover:bg-ink-600/60 md:table-row md:p-0; }
+    .rtable td { @apply flex items-center justify-between gap-4 py-1.5 text-zinc-300 md:table-cell md:whitespace-nowrap md:border-b md:border-ink-500 md:px-4 md:py-3; }
+    .rtable td[data-label]::before { content: attr(data-label); @apply shrink-0 text-[10px] font-black uppercase italic text-zinc-500 md:hidden; }
+    .rtable td.cell-empty { @apply block py-10 text-center text-zinc-500 md:table-cell; }
+
+    /* Pages from other modules keep their existing table markup; make them legible on the dark theme. */
+    .legacy-page table:not(.rtable) td { @apply text-zinc-200; }
+    .legacy-page table:not(.rtable) a:not(.btn):not(.text-link) { @apply text-sky-400; }
+}
+
+/* Tailwind utility classes on older pages assume a light card on a dark page. */
+.legacy-page .bg-white { color: #1f2937; }
+.legacy-page .bg-white label, .legacy-page .bg-white h2, .legacy-page .bg-white h3 { color: #1f2937; }

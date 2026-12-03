@@ -1,0 +1,65 @@
+<?php
+
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ProductController;
+use App\Http\Controllers\TransactionController;
+use App\Http\Controllers\LowStockAlertController;
+use App\Http\Controllers\ReplenishmentController;
+use App\Http\Controllers\VendingMachineController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Middleware\RoleMiddleware;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Auth;
+
+Route::get('/', function () {
+    if (Auth::check()) {
+        return redirect()->route('dashboard');
+    }
+    return view('welcome');
+});
+
+
+Route::middleware('auth', 'verified')->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    Route::get('/low-stock-alerts', [LowStockAlertController::class, 'index'])->name('low-stock.index');
+    Route::middleware(RoleMiddleware::class . ':admin,operator')->group(function () {
+        Route::post('/low-stock-alerts/{alert}/acknowledge', [LowStockAlertController::class, 'acknowledge'])->name('low-stock.acknowledge');
+        Route::get('/low-stock-alerts/thresholds', [LowStockAlertController::class, 'thresholds'])->name('low-stock.thresholds');
+        Route::put('/low-stock-alerts/thresholds', [LowStockAlertController::class, 'updateThresholds'])->name('low-stock.thresholds.update');
+        Route::post('/replenishments/generate', [ReplenishmentController::class, 'generate'])->name('replenishments.generate');
+        Route::post('/replenishments/{replenishment}/assign', [ReplenishmentController::class, 'assign'])->name('replenishments.assign');
+        Route::get('/machines/create', [VendingMachineController::class, 'create'])->name('machines.create');
+        Route::post('/machines', [VendingMachineController::class, 'store'])->name('machines.store');
+    });
+
+    Route::get('/replenishments', [ReplenishmentController::class, 'index'])->name('replenishments.index');
+    Route::get('/replenishments/export', [ReplenishmentController::class, 'export'])->name('replenishments.export');
+    Route::get('/replenishments/{replenishment}', [ReplenishmentController::class, 'show'])->name('replenishments.show');
+    Route::post('/replenishments/{replenishment}/complete', [ReplenishmentController::class, 'complete'])->name('replenishments.complete');
+
+    Route::get('/machines', [VendingMachineController::class, 'index'])->name('machines.index');
+
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+});
+
+Route::middleware(['auth', RoleMiddleware::class . ':user'])->group(function () {
+    Route::get('/products/{id}/purchase', [ProductController::class, 'purchaseView'])->name('products.purchaseView');
+    Route::post('/products/{id}/purchase', [ProductController::class, 'purchase'])->name('products.purchase');
+});
+
+Route::middleware(['auth', RoleMiddleware::class . ':admin'])->group(function () {
+    Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+    Route::get('/products/create', [ProductController::class, 'create'])->name('products.create');
+    Route::post('/products/create', [ProductController::class, 'store'])->name('products.store');
+    Route::get('/products/{id}/edit', [ProductController::class, 'edit'])->name('products.edit');
+    Route::put('/products/{id}', [ProductController::class, 'update'])->name('products.update');
+    Route::delete('/products/{id}', [ProductController::class, 'destroy'])->name('products.destroy');
+
+    // New transaction routes
+    Route::get('/transactions', [TransactionController::class, 'index'])->name('transactions.index');
+});
+
+require __DIR__ . '/auth.php';
