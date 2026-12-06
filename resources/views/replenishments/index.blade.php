@@ -1,10 +1,10 @@
 @extends('layouts.app')
-@section('title', 'Replenishment History')
-@section('breadcrumb', 'REPLENISHMENT / HISTORY')
+@section('title', 'Replenishment Board')
+@section('breadcrumb', 'REPLENISHMENT')
 @section('content')
 @php($manager = Auth::user()->isManager())
 
-<x-v.page-header eyebrow="Field operations" title="Replenishment History" subtitle="Every restock with time, replenisher and item quantities.">
+<x-v.page-header eyebrow="Operator workflow" title="Replenishment Board" subtitle="Assign pending stops, then review completed work and item quantities.">
     <x-slot:actions>
         <a class="btn btn-dark" href="{{ route('replenishments.export', request()->only(['q', 'machine', 'replenisher', 'from', 'to'])) }}">Export CSV</a>
         @if($manager)
@@ -19,6 +19,21 @@
     <x-v.stat label="Avg. duration" :value="$stats['duration'].' min'" hint="Completed tasks" />
     <x-v.stat label="Pending tasks" :value="$stats['pending']" hint="Waiting to be restocked" tone="text-brand-orange" />
 </x-v.stats>
+
+<x-v.section title="Pending assignments" subtitle="Open a task to assign a replenisher or inspect suggested quantities" />
+<div class="mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+    @forelse($pendingTasks as $task)
+        <a class="panel block p-4 hover:bg-ink-500" href="{{ route('replenishments.show', $task) }}">
+            <div class="flex items-start justify-between gap-2"><strong class="text-sm text-white">{{ $task->machine->code }} · {{ $task->machine->name }}</strong><x-v.pill :tone="$task->assigned_to ? 'info' : 'warning'">{{ $task->assigned_to ? 'Assigned' : 'Unassigned' }}</x-v.pill></div>
+            <p class="mt-2 text-xs text-zinc-400">{{ $task->reference }} · {{ $task->items_count }} items · {{ $task->assignee?->name ?? 'Choose a field worker' }} · {{ $task->service_date?->format('j M') ?? 'Date not set' }}</p>
+            <span class="mt-3 inline-block text-xs font-bold text-brand-lime">{{ $task->assigned_to ? 'View task' : 'Assign worker' }} →</span>
+        </a>
+    @empty
+        <div class="panel p-6 text-sm text-zinc-400 md:col-span-2 xl:col-span-3">No pending restock tasks. Generate tasks from active stock alerts when needed.</div>
+    @endforelse
+</div>
+
+<x-v.section title="Tasks & history" subtitle="Search assignments and completed replenishments" />
 
 <form method="GET" class="mb-4 grid grid-cols-1 gap-2 xs:grid-cols-2 lg:grid-cols-[repeat(5,minmax(0,1fr))_auto]">
     <input class="field xs:col-span-2 lg:col-span-full" name="q" value="{{ request('q') }}" placeholder="Search ID, machine, item, person…" aria-label="Search">

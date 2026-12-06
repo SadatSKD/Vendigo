@@ -8,11 +8,15 @@ use App\Models\Replenishment;
 use App\Models\User;
 use App\Models\VendingMachine;
 use App\Services\LowStockAlertService;
+use App\Services\GoogleRoutesService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class ReplenishmentController extends Controller
 {
@@ -21,6 +25,8 @@ class ReplenishmentController extends Controller
 
     public function index(Request $request)
     {
+        $pendingTasks = Replenishment::with(['machine', 'assignee'])->withCount('items')
+            ->where('status', 'pending')->oldest()->get();
         $records = $this->filtered($request)
             ->with(['machine', 'assignee', 'replenisher'])
             ->withCount('items')
@@ -44,7 +50,7 @@ class ReplenishmentController extends Controller
         $machines = VendingMachine::orderBy('name')->get();
         $replenishers = $this->fieldStaff();
 
-        return view('replenishments.index', compact('records', 'stats', 'machines', 'replenishers'));
+        return view('replenishments.index', compact('pendingTasks', 'records', 'stats', 'machines', 'replenishers'));
     }
 
     /** Generate one pending task per machine that has open low-stock alerts. */
@@ -87,8 +93,11 @@ class ReplenishmentController extends Controller
 
     public function show(Replenishment $replenishment)
     {
+        // Field workers may open only their own stop, including its completed record.
+        $user = request()->user();
+        abort_unless($user->isManager() || ($user->role === 'replenisher' && (int) $replenishment->assigned_to === (int) $user->id), 403);
         $replenishment->load(['machine', 'assignee', 'replenisher', 'items.product']);
-        $replenishers = $this->fieldStaff();
+        $replenishers = $user->isManager() ? $this->fieldStaff() : collect();
 
         // Current stock per product, so the form can cap what can still fit in each slot.
         $stocks = MachineProductStock::where('vending_machine_id', $replenishment->vending_machine_id)->get()->keyBy('product_id');
@@ -98,43 +107,99 @@ class ReplenishmentController extends Controller
 
     public function assign(Request $request, Replenishment $replenishment)
     {
-        abort_unless($replenishment->status === 'pending', 422, 'Only pending tasks can be assigned.');
         $data = $request->validate([
             'assigned_to' => ['required', Rule::exists('users', 'id')->whereIn('role', User::FIELD_ROLES)],
+            'service_date' => ['nullable', 'date_format:Y-m-d'],
         ]);
-        $replenishment->update(['assigned_to' => $data['assigned_to'], 'assigned_at' => now()]);
+
+        DB::transaction(function () use ($replenishment, $data) {
+            $task = Replenishment::whereKey($replenishment->id)->lockForUpdate()->firstOrFail();
+            abort_unless($task->status === 'pending', 422, 'Only pending tasks can be assigned.');
+
+            // A new worker must not inherit another person's unfinished checklist.
+            if ($task->assigned_to !== null && (int) $task->assigned_to !== (int) $data['assigned_to']) {
+                $task->items()->update(['actual_quantity_added' => null, 'checked_at' => null, 'checked_by' => null, 'exception_reason' => null]);
+            }
+            $task->update([
+                'assigned_to' => $data['assigned_to'],
+                'assigned_at' => now(),
+                'service_date' => $data['service_date'] ?? now('Asia/Dhaka')->toDateString(),
+            ]);
+        });
 
         return back()->with('success', 'Replenishment task assigned.');
+    }
+
+    /** Save a partial checklist without changing the machine's stock. */
+    public function saveProgress(Request $request, Replenishment $replenishment)
+    {
+        $user = $request->user();
+
+        DB::transaction(function () use ($request, $replenishment, $user) {
+            $task = Replenishment::whereKey($replenishment->id)->lockForUpdate()->firstOrFail();
+            $this->authorizeStop($task, $user);
+            abort_unless($task->status === 'pending', 422, 'This task is already completed.');
+            $task->load('items');
+            $lines = $this->validatedLines($request, $task, false);
+
+            foreach ($task->items as $item) {
+                $line = $lines[$item->id];
+                $item->update([
+                    'actual_quantity_added' => $line['quantity'],
+                    'checked_at' => $line['checked'] ? now() : null,
+                    'checked_by' => $line['checked'] ? $user->id : null,
+                    'exception_reason' => $line['checked'] ? $line['exception_reason'] : null,
+                ]);
+            }
+        });
+
+        return back()->with('success', 'Checklist progress saved. Machine stock has not changed yet.');
     }
 
     public function complete(Request $request, Replenishment $replenishment, LowStockAlertService $service)
     {
         abort_unless($replenishment->status === 'pending', 422, 'This task is already completed.');
         $user = $request->user();
-        abort_unless($user->isManager() || (int) $replenishment->assigned_to === (int) $user->id, 403);
+        $this->authorizeStop($replenishment, $user);
 
         $data = $request->validate([
-            'items' => ['required', 'array'],
-            'items.*' => ['required', 'integer', 'min:0'],
             'duration_minutes' => ['required', 'integer', 'min:0', 'max:1440'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        DB::transaction(function () use ($replenishment, $data, $user) {
-            foreach ($replenishment->items as $item) {
-                $add = (int) ($data['items'][$item->id] ?? $item->quantity_added);
-                $stock = MachineProductStock::where('vending_machine_id', $replenishment->vending_machine_id)
+        DB::transaction(function () use ($request, $replenishment, $data, $user) {
+            // Lock the task itself so two simultaneous submissions cannot both add stock.
+            $locked = Replenishment::whereKey($replenishment->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status === 'pending', 422, 'This task is already completed.');
+            $this->authorizeStop($locked, $user);
+            $locked->load('items');
+            $lines = $this->validatedLines($request, $locked, true);
+
+            foreach ($locked->items as $item) {
+                $add = $lines[$item->id]['quantity'];
+                $stock = MachineProductStock::where('vending_machine_id', $locked->vending_machine_id)
                     ->where('product_id', $item->product_id)->lockForUpdate()->first();
                 if (!$stock) {
-                    continue; // slot was removed from the machine after the task was generated
+                    throw ValidationException::withMessages(['items.'.$item->id => 'This slot was removed. Ask the operator to review the task.']);
                 }
                 $before = (int) $stock->quantity;
-                $stock->quantity = min((int) $stock->capacity, $before + $add);
+                if ($add > (int) $stock->capacity - $before) {
+                    throw ValidationException::withMessages(['items.'.$item->id => 'The slot no longer has room for that many units. Refresh and adjust the quantity.']);
+                }
+                $stock->quantity = $before + $add;
                 $stock->save();
-                $item->update(['quantity_before' => $before, 'quantity_added' => $stock->quantity - $before, 'quantity_after' => $stock->quantity]);
+                $item->update([
+                    'quantity_before' => $before,
+                    'quantity_added' => $add,
+                    'quantity_after' => $stock->quantity,
+                    'actual_quantity_added' => $add,
+                    'checked_at' => now(),
+                    'checked_by' => $user->id,
+                    'exception_reason' => $lines[$item->id]['exception_reason'],
+                ]);
             }
 
-            $replenishment->update([
+            $locked->update([
                 'status' => 'completed',
                 'completed_by' => $user->id,
                 'completed_at' => now(),
@@ -146,6 +211,72 @@ class ReplenishmentController extends Controller
         $service->sync();
 
         return redirect()->route('replenishments.show', $replenishment)->with('success', 'Replenishment completed and stock updated.');
+    }
+
+    /** Fetch a travel estimate only after the worker requests it. */
+    public function travelTime(Request $request, Replenishment $replenishment, GoogleRoutesService $routes)
+    {
+        $this->authorizeStop($replenishment, $request->user());
+        $data = $request->validate([
+            'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180'],
+            'origin_address' => ['nullable', 'string', 'max:255'],
+        ]);
+        if (empty($data['origin_address']) && (! isset($data['latitude']) || ! isset($data['longitude']))) {
+            throw ValidationException::withMessages(['origin_address' => 'Allow location or enter a starting address.']);
+        }
+
+        try {
+            return response()->json($routes->estimate(
+                isset($data['latitude']) ? (float) $data['latitude'] : null,
+                isset($data['longitude']) ? (float) $data['longitude'] : null,
+                $data['origin_address'] ?? null,
+                $replenishment->machine
+            ));
+        } catch (Throwable $exception) {
+            // The external response can contain internal details. Keep the UI message generic.
+            return response()->json(['message' => 'Travel time is unavailable. Use Navigate to open Google Maps.'], 503);
+        }
+    }
+
+    private function authorizeStop(Replenishment $task, User $user): void
+    {
+        abort_unless($user->isManager() || ($user->role === 'replenisher' && (int) $task->assigned_to === (int) $user->id), 403);
+    }
+
+    /** Require an explicit decision for each line; never fall back to the suggested amount. */
+    private function validatedLines(Request $request, Replenishment $task, bool $complete): array
+    {
+        $posted = $request->validate(['items' => ['required', 'array']])['items'];
+        $expected = $task->items->pluck('id')->map(fn ($id) => (string) $id)->sort()->values()->all();
+        $actual = collect(array_keys($posted))->map(fn ($id) => (string) $id)->sort()->values()->all();
+        if ($expected !== $actual || $expected === []) {
+            throw ValidationException::withMessages(['items' => 'The checklist has changed. Refresh the stop and review every item.']);
+        }
+
+        $lines = [];
+        foreach ($task->items as $item) {
+            $raw = $posted[$item->id];
+            // Scalar input preserves the old direct-completion form for existing clients.
+            $line = is_array($raw) ? $raw : ['quantity' => $raw, 'checked' => 1];
+            $line = Validator::make($line, [
+                'quantity' => [$complete ? 'required' : 'nullable', 'integer', 'min:0'],
+                'checked' => ['sometimes', 'boolean'],
+                'exception_reason' => ['nullable', 'string', 'max:255'],
+            ])->validate();
+            $checked = (bool) ($line['checked'] ?? false);
+            $quantity = isset($line['quantity']) ? (int) $line['quantity'] : null;
+            $reason = trim((string) ($line['exception_reason'] ?? ''));
+            if (($complete && ! $checked) || ($checked && $quantity === null)) {
+                throw ValidationException::withMessages(['items.'.$item->id => 'Confirm this item and enter its actual quantity.']);
+            }
+            if ($checked && $quantity === 0 && $reason === '') {
+                throw ValidationException::withMessages(['items.'.$item->id => 'Explain why no units were loaded.']);
+            }
+            $lines[$item->id] = ['quantity' => $quantity, 'checked' => $checked, 'exception_reason' => $reason ?: null];
+        }
+
+        return $lines;
     }
 
     /** CSV of completed replenishments, honouring the same filters as the history page. */

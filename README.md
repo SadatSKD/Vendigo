@@ -135,6 +135,7 @@ Vendigo integrates external services to support its operational features.
 
 | API | Purpose |
 |---|---|
+| Cloudinary API | Store and deliver product, machine, and profile images. |
 | Google Maps API | Select and store vending machine locations on an interactive map. |
 | Twilio SendGrid Email API | Send email notifications for low stock, offline machines, and fault assignments. |
 | Google Directions API | Display routes from replenishers' locations to assigned machines. |
@@ -215,6 +216,14 @@ DB_USERNAME=root
 DB_PASSWORD=
 ```
 
+For product, machine and profile images, also set these values in `.env` using the Cloudinary Console's API Keys page. Keep the secret server-side and out of Git. Images are uploaded to the `vendigo/products`, `vendigo/machines` and `vendigo/profiles` folders; new image types can use `CloudinaryImageService` with another folder.
+
+```env
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+```
+
 5. Generate the application key:
 
 ```bash
@@ -250,6 +259,18 @@ php artisan serve
 ```text
 http://127.0.0.1:8000
 ```
+
+## Demo Fleet for Dashboard Testing
+
+On a fresh development database, `php artisan db:seed` creates the original three machines and 17 additional demo machines. The 20-machine fleet has varied locations, models, stock quantities, and report times so the dashboard can show Normal, Out of Stock, Offline, and Needs Restocking.
+
+If the original three machines already exist, add only the extra fleet with:
+
+```bash
+php artisan db:seed --class=DemoFleetSeeder
+```
+
+The fleet seeder does not overwrite existing machines or stock when run again. Statuses can change as report times become older; that is the expected dashboard behavior.
 
 ## Project Objectives
 

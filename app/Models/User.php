@@ -38,8 +38,8 @@ class User extends Authenticatable
     /** Roles that manage machines, thresholds and replenishment tasks. */
     public const MANAGER_ROLES = ['admin', 'operator'];
 
-    /** Roles that perform field restocking ('user' is the legacy role used by this app). */
-    public const FIELD_ROLES = ['replenisher', 'user'];
+    /** Only replenisher accounts may be assigned field work. */
+    public const FIELD_ROLES = ['replenisher'];
 
     public function isManager(): bool
     {

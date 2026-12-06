@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Product;
 use App\Models\User;
 // use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -24,7 +23,8 @@ class DatabaseSeeder extends Seeder
             'role' => 'admin'
         ]);
 
-        Product::factory()->count(20)->create();
+        // Realistic local products come with Cloudinary pack images.
+        $this->call(BangladeshProductSeeder::class);
 
         // Demo machines, stock levels, staff accounts and a sample replenishment.
         $this->call(VendigoDemoSeeder::class);

@@ -84,7 +84,7 @@ class ReplenishmentTest extends TestCase
         $this->assertSame('resolved', LowStockAlert::first()->status); // 12 > default threshold 5
     }
 
-    public function test_quantity_is_capped_at_slot_capacity(): void
+    public function test_quantity_over_slot_capacity_is_rejected_without_changing_stock(): void
     {
         [, , $stock] = $this->lowMachine();
         $admin = User::factory()->create(['role' => 'admin']);
@@ -92,10 +92,12 @@ class ReplenishmentTest extends TestCase
         $task = Replenishment::first();
         $item = $task->items()->first();
 
-        $this->actingAs($admin)->post(route('replenishments.complete', $task), ['items' => [$item->id => 500], 'duration_minutes' => 5]);
+        $this->actingAs($admin)->post(route('replenishments.complete', $task), ['items' => [$item->id => 500], 'duration_minutes' => 5])
+            ->assertSessionHasErrors('items.'.$item->id);
 
-        $this->assertSame(20, $stock->fresh()->quantity);
+        $this->assertSame(2, $stock->fresh()->quantity);
         $this->assertSame(18, $item->fresh()->quantity_added);
+        $this->assertSame('pending', $task->fresh()->status);
     }
 
     public function test_other_replenisher_cannot_complete_and_completed_task_cannot_be_redone(): void

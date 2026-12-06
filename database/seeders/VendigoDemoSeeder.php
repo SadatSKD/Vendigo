@@ -2,14 +2,12 @@
 
 namespace Database\Seeders;
 
-use App\Models\LowStockAlert;
 use App\Models\MachineProductStock;
 use App\Models\Product;
 use App\Models\Replenishment;
 use App\Models\User;
 use App\Models\VendigoSetting;
 use App\Models\VendingMachine;
-use App\Services\LowStockAlertService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -30,7 +28,7 @@ class VendigoDemoSeeder extends Seeder
         $replenisher = $staff[0];
 
         if (Product::count() === 0) {
-            Product::factory()->count(8)->create();
+            $this->call(BangladeshProductSeeder::class);
         }
         $products = Product::orderBy('id')->take(6)->get();
 
@@ -56,10 +54,11 @@ class VendigoDemoSeeder extends Seeder
             }
         }
 
-        app(LowStockAlertService::class)->sync();
+        // Fill out the rest of the demo fleet before opening any low-stock alerts.
+        $this->call(DemoFleetSeeder::class);
 
         // One completed restock so Replenishment History has a record.
-        if (Replenishment::count() === 0) {
+        if (! Replenishment::where('reference', 'RH-DEMO01')->exists()) {
             $machine = VendingMachine::where('code', 'VM-003')->first();
             $record = Replenishment::create([
                 'reference' => 'RH-DEMO01', 'vending_machine_id' => $machine->id, 'assigned_to' => $replenisher->id,
@@ -70,5 +69,7 @@ class VendigoDemoSeeder extends Seeder
                 $record->items()->create(['product_id' => $stock->product_id, 'quantity_before' => 2, 'quantity_added' => 18, 'quantity_after' => 20]);
             }
         }
+
+        $this->call(DemoAssignedStopsSeeder::class);
     }
 }

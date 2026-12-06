@@ -13,9 +13,18 @@
         @csrf
     </form>
 
-    <form method="post" action="{{ route('profile.update') }}" class="mt-6 space-y-6">
+    <form method="post" action="{{ route('profile.update') }}" enctype="multipart/form-data" class="mt-6 space-y-6">
         @csrf
         @method('patch')
+
+        <div>
+            <x-input-label for="profile-image" value="Profile image" />
+            @if($user->image_url)<img src="{{ $user->image_url }}" alt="{{ $user->name }}" class="mt-2 h-20 w-20 rounded-full object-cover">@endif
+            <input id="profile-image" name="image" type="file" accept="image/jpeg,image/png,image/webp" class="mt-2 block w-full text-sm text-gray-700 dark:text-gray-200">
+            <p class="mt-1 text-xs text-gray-500">JPG, PNG or WebP, up to 5 MB. Stored in Cloudinary.</p>
+            @if($user->image_url)<label class="mt-2 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200"><input type="checkbox" name="remove_image" value="1"> Remove current image</label>@endif
+            <x-input-error class="mt-2" :messages="$errors->get('image')" />
+        </div>
 
         <div>
             <x-input-label for="name" :value="__('Name')" />

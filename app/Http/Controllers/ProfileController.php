@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Services\CloudinaryImageService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -24,8 +25,23 @@ class ProfileController extends Controller
     /**
      * Update the user's profile information.
      */
-    public function update(ProfileUpdateRequest $request): RedirectResponse
+    public function update(ProfileUpdateRequest $request, CloudinaryImageService $images): RedirectResponse
     {
+        $request->validate([
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'remove_image' => ['sometimes', 'boolean'],
+        ]);
+
+        try {
+            if ($request->hasFile('image')) {
+                $images->replace($request->user(), $request->file('image'), 'profiles');
+            } elseif ($request->boolean('remove_image')) {
+                $images->remove($request->user());
+            }
+        } catch (\Throwable $exception) {
+            return back()->withInput()->withErrors(['image' => 'The profile image could not be changed. Check Cloudinary configuration and try again.']);
+        }
+
         $request->user()->fill($request->validated());
 
         if ($request->user()->isDirty('email')) {
@@ -40,17 +56,19 @@ class ProfileController extends Controller
     /**
      * Delete the user's account.
      */
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, CloudinaryImageService $images): RedirectResponse
     {
         $request->validateWithBag('userDeletion', [
             'password' => ['required', 'current_password'],
         ]);
 
         $user = $request->user();
+        $publicId = $user->image_public_id;
 
         Auth::logout();
 
         $user->delete();
+        $images->deleteQuietly($publicId);
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

@@ -22,8 +22,17 @@ Route::get('/', function () {
 Route::middleware('auth', 'verified')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-    Route::get('/low-stock-alerts', [LowStockAlertController::class, 'index'])->name('low-stock.index');
+    Route::get('/fleet-status', [DashboardController::class, 'fleet'])
+        ->middleware(RoleMiddleware::class . ':admin,operator,replenisher,user')->name('fleet.index');
+    Route::middleware(RoleMiddleware::class . ':admin,operator,replenisher')->group(function () {
+        Route::get('/machines', [VendingMachineController::class, 'index'])->name('machines.index');
+        Route::get('/machines/{machine}', [VendingMachineController::class, 'show'])->whereNumber('machine')->name('machines.show');
+    });
+    Route::get('/my-stops', [DashboardController::class, 'stops'])
+        ->middleware(RoleMiddleware::class . ':replenisher')->name('field.stops');
+
     Route::middleware(RoleMiddleware::class . ':admin,operator')->group(function () {
+        Route::get('/low-stock-alerts', [LowStockAlertController::class, 'index'])->name('low-stock.index');
         Route::post('/low-stock-alerts/{alert}/acknowledge', [LowStockAlertController::class, 'acknowledge'])->name('low-stock.acknowledge');
         Route::get('/low-stock-alerts/thresholds', [LowStockAlertController::class, 'thresholds'])->name('low-stock.thresholds');
         Route::put('/low-stock-alerts/thresholds', [LowStockAlertController::class, 'updateThresholds'])->name('low-stock.thresholds.update');
@@ -31,14 +40,25 @@ Route::middleware('auth', 'verified')->group(function () {
         Route::post('/replenishments/{replenishment}/assign', [ReplenishmentController::class, 'assign'])->name('replenishments.assign');
         Route::get('/machines/create', [VendingMachineController::class, 'create'])->name('machines.create');
         Route::post('/machines', [VendingMachineController::class, 'store'])->name('machines.store');
+        Route::patch('/machines/{machine}/location', [VendingMachineController::class, 'updateLocation'])->name('machines.location.update');
+        Route::patch('/machines/{machine}/image', [VendingMachineController::class, 'updateImage'])->name('machines.image.update');
+        Route::get('/replenishments', [ReplenishmentController::class, 'index'])->name('replenishments.index');
+        Route::get('/replenishments/export', [ReplenishmentController::class, 'export'])->name('replenishments.export');
+        Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+        Route::get('/products/create', [ProductController::class, 'create'])->name('products.create');
+        Route::post('/products/create', [ProductController::class, 'store'])->name('products.store');
+        Route::get('/products/{id}/edit', [ProductController::class, 'edit'])->name('products.edit');
+        Route::put('/products/{id}', [ProductController::class, 'update'])->name('products.update');
+        Route::delete('/products/{id}', [ProductController::class, 'destroy'])->name('products.destroy');
     });
 
-    Route::get('/replenishments', [ReplenishmentController::class, 'index'])->name('replenishments.index');
-    Route::get('/replenishments/export', [ReplenishmentController::class, 'export'])->name('replenishments.export');
-    Route::get('/replenishments/{replenishment}', [ReplenishmentController::class, 'show'])->name('replenishments.show');
-    Route::post('/replenishments/{replenishment}/complete', [ReplenishmentController::class, 'complete'])->name('replenishments.complete');
-
-    Route::get('/machines', [VendingMachineController::class, 'index'])->name('machines.index');
+    Route::middleware(RoleMiddleware::class . ':admin,operator,replenisher')->group(function () {
+        Route::get('/replenishments/{replenishment}', [ReplenishmentController::class, 'show'])->name('replenishments.show');
+        Route::post('/replenishments/{replenishment}/complete', [ReplenishmentController::class, 'complete'])->name('replenishments.complete');
+        Route::post('/replenishments/{replenishment}/progress', [ReplenishmentController::class, 'saveProgress'])->name('replenishments.progress');
+        Route::post('/replenishments/{replenishment}/travel-time', [ReplenishmentController::class, 'travelTime'])
+            ->middleware('throttle:10,1')->name('replenishments.travel-time');
+    });
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -51,13 +71,6 @@ Route::middleware(['auth', RoleMiddleware::class . ':user'])->group(function () 
 });
 
 Route::middleware(['auth', RoleMiddleware::class . ':admin'])->group(function () {
-    Route::get('/products', [ProductController::class, 'index'])->name('products.index');
-    Route::get('/products/create', [ProductController::class, 'create'])->name('products.create');
-    Route::post('/products/create', [ProductController::class, 'store'])->name('products.store');
-    Route::get('/products/{id}/edit', [ProductController::class, 'edit'])->name('products.edit');
-    Route::put('/products/{id}', [ProductController::class, 'update'])->name('products.update');
-    Route::delete('/products/{id}', [ProductController::class, 'destroy'])->name('products.destroy');
-
     // New transaction routes
     Route::get('/transactions', [TransactionController::class, 'index'])->name('transactions.index');
 });

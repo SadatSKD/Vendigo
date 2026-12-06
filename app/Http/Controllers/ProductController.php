@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\Transaction;
+use App\Services\CloudinaryImageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
@@ -17,12 +19,18 @@ class ProductController extends Controller
      */
     public function index(Request $request)
     {
-        $sortField = $request->get('sort', 'id');
-        $sortDirection = $request->get('direction', 'asc');
+        $sortField = in_array($request->query('sort'), ['id', 'name', 'price', 'quantity_available'], true) ? $request->query('sort') : 'name';
+        $sortDirection = $request->query('direction') === 'desc' ? 'desc' : 'asc';
+        $search = is_string($request->query('q')) ? mb_substr(trim($request->query('q')), 0, 120) : '';
+        $category = in_array($request->query('category'), ['Beverages', 'Snacks', 'Biscuits', 'Dairy', 'Other'], true)
+            ? $request->query('category') : '';
 
-        $products = Product::orderBy($sortField, $sortDirection)->paginate(10);
+        $products = Product::query()
+            ->when($search !== '', fn ($query) => $query->where('name', 'like', '%'.$search.'%'))
+            ->when($category !== '', fn ($query) => $query->where('category', $category))
+            ->orderBy($sortField, $sortDirection)->paginate(10)->withQueryString();
 
-        return view('products.index', compact('products', 'sortField', 'sortDirection'));
+        return view('products.index', compact('products', 'sortField', 'sortDirection', 'search', 'category'));
     }
 
     /**
@@ -41,15 +49,27 @@ class ProductController extends Controller
      * @param  \Illuminate\Http\Request  $request
      * @return \Illuminate\Http\RedirectResponse
      */
-    public function store(Request $request)
+    public function store(Request $request, CloudinaryImageService $images)
     {
-        $request->validate([
+        $data = $request->validate([
             'name' => 'required|string|max:255',
+            'category' => ['nullable', Rule::in(['Beverages', 'Snacks', 'Biscuits', 'Dairy', 'Other'])],
             'price' => 'required|numeric|min:0.01',
             'quantity_available' => 'required|integer|min:0',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
-        Product::create($request->all());
+        $product = Product::create(collect($data)->except('image')->merge(['category' => $data['category'] ?? 'Other'])->all());
+
+        if ($request->hasFile('image')) {
+            try {
+                $images->replace($product, $request->file('image'), 'products');
+            } catch (\Throwable $exception) {
+                $product->delete();
+
+                return back()->withInput()->withErrors(['image' => 'The image could not be uploaded. Check Cloudinary configuration and try again.']);
+            }
+        }
 
         return redirect()->route('products.index')->with('success', 'Product created successfully.');
     }
@@ -60,24 +80,40 @@ class ProductController extends Controller
         return view('products.edit', compact('product'));
     }
 
-    public function update(Request $request, $id)
+    public function update(Request $request, $id, CloudinaryImageService $images)
     {
-        $request->validate([
+        $data = $request->validate([
             'name' => 'required|string|max:255',
+            'category' => ['nullable', Rule::in(['Beverages', 'Snacks', 'Biscuits', 'Dairy', 'Other'])],
             'price' => 'required|numeric|min:0.01',
             'quantity_available' => 'required|integer|min:0',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'remove_image' => 'sometimes|boolean',
         ]);
 
         $product = Product::findOrFail($id);
-        $product->update($request->all());
+
+        try {
+            if ($request->hasFile('image')) {
+                $images->replace($product, $request->file('image'), 'products');
+            } elseif ($request->boolean('remove_image')) {
+                $images->remove($product);
+            }
+        } catch (\Throwable $exception) {
+            return back()->withInput()->withErrors(['image' => 'The image could not be changed. Check Cloudinary configuration and try again.']);
+        }
+
+        $product->update(collect($data)->except(['image', 'remove_image'])->all());
 
         return redirect()->route('products.index')->with('success', 'Product updated successfully.');
     }
 
-    public function destroy($id)
+    public function destroy($id, CloudinaryImageService $images)
     {
         $product = Product::findOrFail($id);
+        $publicId = $product->image_public_id;
         $product->delete();
+        $images->deleteQuietly($publicId);
 
         return redirect()->route('products.index')->with('success', 'Product deleted successfully.');
     }

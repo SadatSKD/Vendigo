@@ -6,85 +6,95 @@
     $user = Auth::user();
     $pending = $replenishment->status === 'pending';
     $canComplete = $pending && ($user->isManager() || (int) $replenishment->assigned_to === (int) $user->id);
-    $who = $replenishment->replenisher?->name ?? $replenishment->assignee?->name ?? 'Unassigned';
+    $checkedCount = $pending ? $replenishment->items->whereNotNull('checked_at')->count() : $replenishment->items->count();
 @endphp
 
-<x-v.page-header :eyebrow="$replenishment->machine->code.' · '.$replenishment->machine->location" :title="$replenishment->reference" :subtitle="trim($replenishment->machine->name.' · '.$replenishment->machine->model, ' ·')">
+<x-v.page-header :eyebrow="$replenishment->machine->code.' · '.$replenishment->machine->location" :title="$replenishment->machine->name" :subtitle="$replenishment->reference.' · '.($replenishment->service_date?->format('j M Y') ?? 'Date not set')">
     <x-slot:actions>
-        <a class="btn btn-dark" href="{{ route('replenishments.index') }}">Back to history</a>
-        <x-v.pill :tone="$pending ? 'warning' : 'good'">{{ $replenishment->status }}</x-v.pill>
+        <a class="btn btn-dark" href="{{ $user->role === 'replenisher' ? route('field.stops') : route('replenishments.index') }}">Back to {{ $user->role === 'replenisher' ? 'my stops' : 'board' }}</a>
+        <a class="btn btn-lime" href="{{ $replenishment->machine->directionsUrl() }}" target="_blank" rel="noopener noreferrer">Navigate ↗</a>
+        <x-v.pill :tone="$pending ? 'warning' : 'good'">{{ $pending ? 'To do' : 'Completed' }}</x-v.pill>
     </x-slot:actions>
 </x-v.page-header>
 
-<x-v.stats>
-    <x-v.stat label="Created" :value="$replenishment->created_at->format('M d')" :hint="$replenishment->created_at->format('H:i')" />
-    <x-v.stat label="Replenisher" :value="$who" />
-    <x-v.stat label="Units added" :value="$replenishment->items->sum('quantity_added')" :hint="$pending ? 'Suggested' : null" />
-    <x-v.stat label="Duration" :value="$replenishment->duration_minutes !== null ? $replenishment->duration_minutes.' min' : '—'" />
-</x-v.stats>
+@if($replenishment->machine->latitude === null || $replenishment->machine->longitude === null)
+    <p class="mb-4 rounded-xl border border-orange-800 bg-orange-950/40 p-3 text-xs text-orange-200">The machine has no verified map pin. Directions will use the written address; confirm the destination in Google Maps before travelling.</p>
+@endif
+
+<div class="mb-5 grid gap-3 sm:grid-cols-3">
+    <div class="stat-card"><span class="stat-label">Checklist</span><strong class="stat-value text-brand-lime">{{ $checkedCount }} / {{ $replenishment->items->count() }}</strong></div>
+    <div class="stat-card"><span class="stat-label">Suggested load</span><strong class="stat-value">{{ $replenishment->items->sum('quantity_added') }}</strong></div>
+    <div class="stat-card"><span class="stat-label">Site contact</span><strong class="mt-2 block text-sm text-white">{{ $replenishment->machine->contact_person ?: 'Not recorded' }}</strong></div>
+</div>
 
 @if($pending && $user->isManager())
-    <form method="POST" action="{{ route('replenishments.assign', $replenishment) }}" class="panel mb-5 flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:p-5">
+    <form method="POST" action="{{ route('replenishments.assign', $replenishment) }}" class="panel mb-5 grid gap-3 p-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
         @csrf
-        <label class="field-label flex-1">Assign replenishment task
-            <select class="field" name="assigned_to" required>
-                <option value="">Select replenisher</option>
-                @foreach($replenishers as $person)
-                    <option value="{{ $person->id }}" @selected((int) $replenishment->assigned_to === $person->id)>{{ $person->name }}</option>
-                @endforeach
-            </select>
+        <label class="field-label">Assign replenisher
+            <select class="field" name="assigned_to" required><option value="">Select worker</option>@foreach($replenishers as $person)<option value="{{ $person->id }}" @selected((int) $replenishment->assigned_to === $person->id)>{{ $person->name }}</option>@endforeach</select>
         </label>
-        <button class="btn btn-purple">Assign task</button>
+        <label class="field-label">Service date<input class="field" type="date" name="service_date" value="{{ old('service_date', $replenishment->service_date?->toDateString() ?? now('Asia/Dhaka')->toDateString()) }}" required></label>
+        <button class="btn btn-purple min-h-11">Save assignment</button>
     </form>
 @endif
 
-<{{ $canComplete ? 'form' : 'div' }} @if($canComplete) method="POST" action="{{ route('replenishments.complete', $replenishment) }}" @endif class="panel">
-    @if($canComplete)@csrf @endif
-    <div class="p-4 sm:p-5">
-        <h2 class="text-xs font-black uppercase italic">Item quantities</h2>
-        <p class="mt-1 text-[11px] text-zinc-500">{{ $canComplete ? 'Enter the units you actually loaded into each slot.' : 'Before, added and final machine stock.' }}</p>
-    </div>
-    <table class="rtable">
-        <thead><tr><th>Item</th><th>Before</th><th>{{ $canComplete ? 'Units to add' : 'Added' }}</th><th>After / capacity</th><th>Level</th></tr></thead>
-        <tbody>
-        @foreach($replenishment->items as $item)
-            @php($stock = $stocks->get($item->product_id))
-            <tr>
-                <td data-label="Item" class="md:font-bold md:text-white">{{ $item->product->name }}</td>
-                <td data-label="Before">{{ $pending && $stock ? $stock->quantity : $item->quantity_before }}</td>
-                <td data-label="{{ $canComplete ? 'Units to add' : 'Added' }}">
-                    @if($canComplete)
-                        <input class="field w-24" type="number" inputmode="numeric" min="0" @if($stock) max="{{ max(0, $stock->capacity - $stock->quantity) }}" @endif name="items[{{ $item->id }}]" value="{{ old('items.'.$item->id, $item->quantity_added) }}" required aria-label="Units to add for {{ $item->product->name }}">
-                    @elseif($pending)
-                        <span class="text-zinc-500">Suggested: {{ $item->quantity_added }}</span>
-                    @else
-                        +{{ $item->quantity_added }}
-                    @endif
-                </td>
-                <td data-label="After / capacity">{{ $pending ? ($stock ? $stock->quantity.' → '.min($stock->capacity, $stock->quantity + $item->quantity_added) : '—') : $item->quantity_after }}@if($stock) <span class="text-zinc-600">/ {{ $stock->capacity }}</span>@endif</td>
-                <td data-label="Level"><x-v.pill :tone="$pending ? 'warning' : 'good'">{{ $pending ? 'Pending' : 'Restocked' }}</x-v.pill></td>
-            </tr>
-        @endforeach
-        </tbody>
-    </table>
+@if($pending && $replenishment->assigned_to)
+    <section class="panel mb-5 p-4" data-route-estimate data-endpoint="{{ route('replenishments.travel-time', $replenishment) }}" data-token="{{ csrf_token() }}">
+        <h2 class="text-sm font-black text-white">Travel to this machine</h2>
+        <p class="mt-1 text-xs text-zinc-400">Get a driving estimate from your current position. Location is used for this request only.</p>
+        <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+            <input class="field min-h-11 flex-1" data-origin-address placeholder="Or type your starting address" aria-label="Starting address">
+            <button class="btn btn-dark min-h-11" type="button" data-route-button>Check travel time</button>
+        </div>
+        <p class="mt-2 text-xs text-zinc-400" data-route-result role="status">You can navigate without checking travel time.</p>
+    </section>
+@endif
 
-    @if($canComplete)
-        <div class="grid gap-4 border-t border-ink-500 p-4 sm:p-5 md:grid-cols-[10rem_1fr_auto] md:items-end">
-            <label class="field-label">Duration (minutes)
-                <input class="field" type="number" inputmode="numeric" min="0" max="1440" name="duration_minutes" value="{{ old('duration_minutes', 20) }}" required>
-            </label>
-            <label class="field-label">Notes
-                <textarea class="field" name="notes" rows="2" placeholder="Optional replenishment notes">{{ old('notes') }}</textarea>
-            </label>
-            <button class="btn btn-teal w-full md:w-auto">Mark replenishment complete</button>
+@if($canComplete)
+    <form method="POST" action="{{ route('replenishments.complete', $replenishment) }}" data-stop-form class="panel">
+        @csrf
+        <div class="p-4 sm:p-5">
+            <h2 class="text-base font-black text-white">Restock checklist</h2>
+            <p class="mt-1 text-xs text-zinc-400">Enter actual units, then check each item. Save progress any time; stock changes only when you complete the stop.</p>
         </div>
-    @elseif($pending)
-        <p class="border-t border-ink-500 p-4 text-[11px] text-zinc-400 sm:p-5">This task is assigned to {{ $replenishment->assignee?->name ?? 'no one yet' }}. Only the assigned user or a manager can complete it.</p>
-    @else
-        <div class="border-t border-ink-500 p-4 text-[11px] text-zinc-400 sm:p-5">
-            @if($replenishment->notes)<p class="mb-2 text-zinc-300">{{ $replenishment->notes }}</p>@endif
-            <p>Completed {{ $replenishment->completed_at?->format('M d, Y · H:i') }} by {{ $replenishment->replenisher?->name ?? '—' }}</p>
+        <div class="divide-y divide-ink-500">
+            @foreach($replenishment->items as $item)
+                @php($stock = $stocks->get($item->product_id))
+                @php($quantity = old('items.'.$item->id.'.quantity', $item->actual_quantity_added ?? ($stock ? min($item->quantity_added, max(0, $stock->capacity - $stock->quantity)) : $item->quantity_added)))
+                <div class="p-4 sm:p-5" data-stop-line>
+                    <div class="flex items-start gap-3">
+                        @if($item->product->image_url)<img src="{{ $item->product->image_url }}" alt="" class="h-14 w-14 shrink-0 rounded-xl bg-white object-contain p-1" loading="lazy">@else<span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-ink-500"><x-v.icon name="products" class="h-6 w-6" /></span>@endif
+                        <div class="min-w-0 flex-1"><h3 class="font-bold text-white">{{ $item->product->name }}</h3><p class="mt-1 text-xs text-zinc-400">{{ $stock ? $stock->quantity.' in machine · '.max(0, $stock->capacity - $stock->quantity).' room' : 'Slot removed' }} · {{ $item->quantity_added }} suggested</p></div>
+                    </div>
+                    <div class="mt-4 grid gap-3 sm:grid-cols-[10rem_1fr] sm:items-end">
+                        <label class="field-label">Actual units loaded<input class="field min-h-11" data-stop-quantity type="number" inputmode="numeric" min="0" @if($stock) max="{{ max(0, $stock->capacity - $stock->quantity) }}" @endif name="items[{{ $item->id }}][quantity]" value="{{ $quantity }}" aria-label="Actual units loaded for {{ $item->product->name }}"></label>
+                        <label class="field-label">Reason if zero units<input class="field min-h-11" data-stop-reason name="items[{{ $item->id }}][exception_reason]" value="{{ old('items.'.$item->id.'.exception_reason', $item->exception_reason) }}" placeholder="E.g. unavailable stock or blocked slot"></label>
+                    </div>
+                    <label class="mt-4 flex min-h-11 items-center gap-3 rounded-xl border border-ink-400 bg-ink-600 px-3 text-sm font-bold text-white"><input type="checkbox" class="h-5 w-5 rounded border-ink-400 text-brand-lime focus:ring-brand-lime" data-stop-check name="items[{{ $item->id }}][checked]" value="1" @checked(old('items.'.$item->id.'.checked', $item->checked_at !== null))> Restocked / reviewed</label>
+                    @error('items.'.$item->id)<p class="mt-2 text-xs text-red-400">{{ $message }}</p>@enderror
+                </div>
+            @endforeach
         </div>
-    @endif
-</{{ $canComplete ? 'form' : 'div' }}>
+        <div class="grid gap-3 border-t border-ink-500 p-4 sm:p-5 md:grid-cols-[10rem_1fr]">
+            <label class="field-label">Duration (minutes)<input class="field min-h-11" type="number" inputmode="numeric" min="0" max="1440" name="duration_minutes" value="{{ old('duration_minutes', 20) }}" required></label>
+            <label class="field-label">Stop notes<textarea class="field" name="notes" rows="2" placeholder="Optional notes for dispatch">{{ old('notes') }}</textarea></label>
+        </div>
+        <div class="sticky bottom-16 z-10 flex flex-col gap-2 border-t border-ink-500 bg-ink-900/95 p-4 backdrop-blur sm:static sm:flex-row sm:justify-end">
+            <button class="btn btn-dark min-h-11" type="submit" formnovalidate formaction="{{ route('replenishments.progress', $replenishment) }}">Save progress</button>
+            <button class="btn btn-teal min-h-11" type="submit" data-complete-button>Complete stop and update stock</button>
+        </div>
+        <p class="px-4 pb-4 text-xs text-zinc-500" data-checklist-status role="status">{{ $checkedCount }} of {{ $replenishment->items->count() }} items checked.</p>
+    </form>
+@else
+    <section class="panel p-4 sm:p-5">
+        <h2 class="text-base font-black text-white">{{ $pending ? 'Task details' : 'Completion receipt' }}</h2>
+        @if($replenishment->notes)<p class="mt-2 text-sm text-zinc-300">{{ $replenishment->notes }}</p>@endif
+        <div class="mt-4 divide-y divide-ink-500 border-t border-ink-500">
+            @foreach($replenishment->items as $item)
+                <div class="flex items-center justify-between gap-3 py-3 text-sm"><span class="text-white">{{ $item->product->name }}@if($item->exception_reason)<small class="mt-1 block text-orange-300">{{ $item->exception_reason }}</small>@endif</span><strong class="whitespace-nowrap text-brand-lime">{{ $pending ? 'Suggested '.$item->quantity_added : '+'.$item->quantity_added }}@if(!$pending) · {{ $item->quantity_after }} after @endif</strong></div>
+            @endforeach
+        </div>
+        @if(!$pending)<p class="mt-3 text-xs text-zinc-400">Completed {{ $replenishment->completed_at?->timezone('Asia/Dhaka')->format('j M Y, H:i') }} by {{ $replenishment->replenisher?->name ?? '—' }} · {{ $replenishment->duration_minutes }} min</p>@endif
+    </section>
+@endif
 @endsection

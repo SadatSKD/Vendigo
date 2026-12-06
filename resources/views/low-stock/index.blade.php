@@ -52,7 +52,7 @@
         @forelse($alerts as $alert)
             <tr>
                 <td data-label="Machine"><span class="text-right md:text-left"><strong class="block font-black text-white">{{ $alert->machine->code }}</strong><small class="block text-[10px] text-zinc-500">{{ $alert->machine->name }}</small></span></td>
-                <td data-label="Item">{{ $alert->product->name }}</td>
+                <td data-label="Item"><span class="flex items-center justify-end gap-2 text-right md:justify-start md:text-left">@if($alert->product->image_url)<img src="{{ $alert->product->image_url }}" alt="" class="h-10 w-10 rounded-lg bg-zinc-100 object-contain p-1" loading="lazy">@else<span class="flex h-10 w-10 items-center justify-center rounded-lg bg-ink-500"><x-v.icon name="products" class="h-5 w-5" /></span>@endif<span>{{ $alert->product->name }}</span></span></td>
                 <td data-label="Quantity / threshold"><span><strong class="text-white">{{ $alert->quantity_at_trigger }}</strong> / {{ $alert->threshold_at_trigger }}</span></td>
                 <td data-label="Severity"><x-v.pill :tone="$alert->severity === 'out_of_stock' ? 'danger' : 'warning'">{{ $alert->severity === 'out_of_stock' ? 'Out of stock' : 'Low' }}</x-v.pill></td>
                 <td data-label="Triggered">{{ $alert->triggered_at->format('M d, H:i') }}</td>

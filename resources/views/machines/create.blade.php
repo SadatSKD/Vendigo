@@ -6,15 +6,19 @@
     <x-slot:actions><a class="btn btn-dark" href="{{ route('machines.index') }}">Cancel</a></x-slot:actions>
 </x-v.page-header>
 
-<form method="POST" action="{{ route('machines.store') }}" class="panel">
+<form method="POST" action="{{ route('machines.store') }}" enctype="multipart/form-data" class="panel">
     @csrf
     <div class="grid gap-4 p-4 sm:grid-cols-2 sm:p-6">
         <label class="field-label">Machine ID / Code<input class="field" name="code" value="{{ old('code') }}" placeholder="VM-001" required></label>
         <label class="field-label">Machine name<input class="field" name="name" value="{{ old('name') }}" placeholder="BRAC University" required></label>
         <label class="field-label sm:col-span-2">Location<input class="field" name="location" value="{{ old('location') }}" placeholder="Merul Badda, Dhaka" required></label>
+        <label class="field-label">Verified latitude (optional)<input class="field" type="number" step="any" min="-90" max="90" name="latitude" value="{{ old('latitude') }}" placeholder="23.7806000"></label>
+        <label class="field-label">Verified longitude (optional)<input class="field" type="number" step="any" min="-180" max="180" name="longitude" value="{{ old('longitude') }}" placeholder="90.4070000"></label>
+        <p class="sm:col-span-2 text-xs text-zinc-400">Use a pin you have checked at the actual machine. Leave both fields blank to navigate by written address.</p>
         <label class="field-label">Model<input class="field" name="model" value="{{ old('model') }}" placeholder="VendPro X2"></label>
         <label class="field-label">Contact person<input class="field" name="contact_person" value="{{ old('contact_person') }}" placeholder="Site contact"></label>
         <label class="field-label">Machine threshold<input class="field" type="number" min="0" name="threshold" value="{{ old('threshold') }}" placeholder="Use merchant default"></label>
+        <label class="field-label sm:col-span-2">Machine image (optional)<input class="field" type="file" name="image" accept="image/jpeg,image/png,image/webp"><span class="text-[11px] text-zinc-500">JPG, PNG or WebP, up to 5 MB. Stored in Cloudinary.</span>@error('image')<span class="text-red-400">{{ $message }}</span>@enderror</label>
     </div>
 
     <div class="border-t border-ink-500 p-4 sm:p-6">

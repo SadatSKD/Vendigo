@@ -155,6 +155,6 @@ class LowStockAlertTest extends TestCase
         $this->stock($machine, 0);
 
         $this->actingAs(User::factory()->create(['role' => 'admin']))->get(route('dashboard'))
-            ->assertOk()->assertSee('Low-stock attention required')->assertSee('VM-DASH');
+            ->assertOk()->assertSee('Open stock alerts')->assertSee('VM-DASH');
     }
 }

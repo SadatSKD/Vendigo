@@ -1,16 +1,16 @@
-@props(['name', 'price', 'quantity_available' => [],)
+@props(['name', 'price', 'image_url' => null, 'description' => '', 'tags' => [], 'extraInfo' => []])
 
 <div class="bg-white mb-4 p-4 border border-gray-200">
     <div class="flex flex-col md:flex-row">
         <div class="w-full md:w-1/6">
             <div class="border border-gray-200 p-2">
-                <img src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-UMoZRw43BzXtkYbs7IkXIQT4Hoym4W.png" alt="{{ $name }}" class="w-full">
+                @if($image_url)<img src="{{ $image_url }}" alt="{{ $name }}" class="w-full">@else<span class="block p-4 text-center text-gray-500">No image</span>@endif
             </div>
         </div>
         <div class="w-full md:w-5/6 pl-0 md:pl-4 mt-4 md:mt-0">
             <div class="flex justify-between">
                 <h3 class="text-lg font-semibold">{{ $name }}</h3>
-                <span class="text-orange-500 font-bold">₹{{ $price }}</span>
+                <span class="text-orange-500 font-bold">৳{{ $price }}</span>
             </div>
             <p class="text-sm text-gray-600 my-2">
                 {{ $description }}
