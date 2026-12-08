@@ -2,7 +2,7 @@
 
 **Prepared:** 4 December 2026<br>
 **Status:** In progress. The first role-based interface slice is live; the later modules below remain the build roadmap.<br>
-**Scope:** Three role-specific experiences for a small vending operator with roughly 5–50 machines. This plan complements `BUILD_PLAN.md` and the revised functional-requirements proposal.
+**Scope:** Three staff experiences for a small vending operator with roughly 5–50 machines. A separate public site-host application flow is specified in `docs/machine-placement-application.md`. This plan complements `BUILD_PLAN.md` and the revised functional-requirements proposal.
 
 ## 1. Industry benchmark and what Vendigo should learn
 
@@ -27,7 +27,7 @@
 - [x] Operator catalog access and product search; admin/operator top-bar machine search.
 - [x] Replenisher Today shows only assigned pending stops and stops completed today; task detail and CSV/history routes enforce field permissions.
 - [x] Replenishment board surfaces pending assignments first; three repeatable demo assignments support field testing.
-- [ ] Merchant ownership and cross-merchant isolation, admin team management and public registration redesign.
+- [ ] Merchant ownership and cross-merchant isolation, admin team management and separate operator onboarding. Public site-host registration is implemented.
 - [ ] Fault workflow, machine-linked sales/analytics, notification inbox, integration settings, audit log and general exports.
 - [x] Replenisher service dates, saved checklist, Google Maps navigation and on-demand travel estimate; phone QA remains.
 - [ ] Machine stock correction history and full route planning.
@@ -46,7 +46,7 @@ This table records the state before the first role-based interface slice. The pr
 | `transactions.index` is labeled “Sales,” but transactions are legacy user purchases without a machine ID. | It cannot support top-machine revenue or operational sales analytics. | Build machine-linked sales entry/import and analytics; preserve legacy transactions separately. |
 | The replenishment page mixes pending assignments with completed history. | A field worker must scan administrative history to find today's work. | Separate operator task board, replenisher Today/Route and history views. |
 | The four-state machine dashboard is implemented for every signed-in user, with filters and a one-minute reload. | It is valuable shared information, but currently occupies the same home page for all roles. | Preserve its status service and filters in a dedicated Fleet Status page; show compact role-specific summaries on home pages. |
-| Registration creates a legacy `user`; there is no merchant/team model or centralized policy layer. | Hiding menu links alone will not safely separate responsibilities. | Resolve merchant ownership and role permissions before shipping the new navigation. |
+| Public registration now creates a `site_host`; old `user` accounts remain legacy. There is still no merchant/team model or universal policy layer. | Site hosts must not see the staff fleet or manage machines. | Keep the placement policy and role checks; add merchant ownership and staff invitations before supporting multiple operators. |
 
 ## 3. Experience principles and visual direction
 

@@ -39,6 +39,7 @@
                    @if(request()->routeIs($item['match'])) aria-current="page" @endif>
                     <x-v.icon :name="$item['icon']" class="h-4 w-4 shrink-0 {{ request()->routeIs($item['match']) ? 'text-brand-lime' : 'text-zinc-400' }}" />
                     <span class="truncate">{{ $item['label'] }}</span>
+                    @if($item['route'] === 'placement.index' && ($openPlacementCount ?? 0) > 0)<span class="ml-auto rounded-full bg-brand-lime px-2 py-0.5 text-[10px] font-black text-black">{{ $openPlacementCount > 99 ? '99+' : $openPlacementCount }}</span>@endif
                 </a>
             @endforeach
         </nav>

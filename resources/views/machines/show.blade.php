@@ -8,7 +8,16 @@
     <x-slot:actions><a class="btn btn-dark" href="{{ route('fleet.index') }}">Fleet Status</a>@if(Auth::user()->isManager())<a class="btn btn-lime" href="{{ route('low-stock.index', ['machine' => $machine->id]) }}">Stock alerts</a>@endif</x-slot:actions>
 </x-v.page-header>
 
-@if(!$machine->is_active)<div class="flash flash-error">This machine is inactive.</div>@endif
+@if(!$machine->is_active)
+    <div class="flash flash-error">This machine is inactive. It is not yet part of the live fleet.</div>
+    @if(Auth::user()->role === 'admin' && $machine->placementApplication)
+        <form method="POST" action="{{ route('machines.activate', $machine) }}" class="panel mb-5 flex flex-wrap items-center gap-3 p-4 text-sm">
+            @csrf
+            <label class="flex items-start gap-2 text-zinc-300"><input type="checkbox" name="activation_confirmed" value="1" required> I checked the machine entrance, initial stock, and reporting setup.</label>
+            <button class="btn btn-lime">Activate machine</button>
+        </form>
+    @endif
+@endif
 <div class="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(17rem,1fr)]">
     <section>
         <div class="panel p-5">

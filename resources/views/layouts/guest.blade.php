@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ config('app.name', 'Vendigo') }} · Sign in</title>
+    <title>{{ config('app.name', 'Vendigo') }} · {{ request()->routeIs('register') ? 'Request a machine' : 'Sign in' }}</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800,900&display=swap" rel="stylesheet">
@@ -19,13 +19,13 @@
                 </a>
                 <div class="mb-6">
                     <p class="text-[11px] font-black uppercase tracking-widest text-brand-lime">Vending operations, connected</p>
-                    <h1 class="mt-2 text-3xl font-black leading-tight text-white">Welcome back</h1>
-                    <p class="mt-2 text-sm text-zinc-400">Sign in to manage products, machines, and daily restocking.</p>
+                    <h1 class="mt-2 text-3xl font-black leading-tight text-white">{{ request()->routeIs('register') ? 'Bring Vendigo to your site' : 'Welcome back' }}</h1>
+                    <p class="mt-2 text-sm text-zinc-400">{{ request()->routeIs('register') ? 'Create an account to request a Vendigo-operated machine.' : 'Sign in to manage products, machines, and daily restocking.' }}</p>
                 </div>
-                <div class="rounded-2xl bg-white p-6 text-gray-900 shadow-2xl shadow-black/20 sm:p-8">
+                <div class="rounded-2xl p-6 shadow-2xl shadow-black/20 sm:p-8 {{ request()->routeIs('register') ? 'bg-ink-700 text-white' : 'bg-white text-gray-900' }}">
                     {{ $slot }}
                 </div>
-                <p class="mt-6 text-xs text-zinc-500">Vendigo · Built for vending teams in Bangladesh</p>
+                <p class="mt-6 text-xs text-zinc-500">Vendigo · {{ request()->routeIs('register') ? 'Vending for your location in Bangladesh' : 'Built for vending teams in Bangladesh' }}</p>
             </div>
         </main>
         <aside class="relative hidden overflow-hidden lg:block">
@@ -33,7 +33,7 @@
             <div class="absolute inset-0 bg-gradient-to-t from-ink-950/90 via-ink-950/20 to-transparent"></div>
             <div class="absolute bottom-12 left-12 right-12 max-w-xl text-white">
                 <p class="text-[11px] font-black uppercase tracking-[0.2em] text-brand-lime">From shelf to service</p>
-                <p class="mt-3 text-3xl font-black leading-tight">Know what every machine needs, before your team arrives.</p>
+                <p class="mt-3 text-3xl font-black leading-tight">{{ request()->routeIs('register') ? 'A useful break, right where people need it.' : 'Know what every machine needs, before your team arrives.' }}</p>
             </div>
         </aside>
     </div>

@@ -13,24 +13,25 @@ This is a working implementation plan, not a claim that every feature in the pro
 | Area | What exists now | Work still needed |
 | --- | --- | --- |
 | Runtime | Laravel 12, PHP 8.4, Blade, Tailwind 3; local XAMPP MariaDB on port 3307 | Proposal names Laravel 11 and MySQL 8. Keep Laravel 12 unless a course or deployment rule requires 11. Test migrations and queries on MySQL 8 before Forge deployment. |
-| Accounts | Breeze registration/login/profile; `admin`, `operator`, `replenisher`, and legacy `user` values; some route checks | Merchant registration, employee management, consistent policies, removal/migration of legacy `user`, actual email-verification policy. Public registration currently creates a `user`, not a merchant admin. |
+| Accounts | Public registration creates a `site_host` who can apply for Vendigo machine placement; staff retain `admin`, `operator`, `replenisher`, and legacy `user` roles | Employee management, consistent policies, legacy `user` migration, and separate merchant onboarding if multiple operating companies are supported. Site hosts must verify email before submitting. |
 | Machines | List/create with text location, model, contact, threshold, initial product stock | Edit/deactivate, map picker and coordinates, machine detail and status filters. |
 | Catalog and stock | Basic products; one `machine_product_stocks` row per machine/product; thresholds and low-stock alerts | Category/active status, actual slots, manual stock entry after creation, timestamped stock history, machine stock API. The current unique machine/product key cannot represent two slots with the same item. |
-| Status | Full active-fleet dashboard derives Normal, Out of Stock, Offline and Needs Restocking; all signed-in roles can filter it and it refreshes every minute | Scheduled offline incidents/notifications, device-origin heartbeat input and status reuse in other screens/exports. |
+| Status | Full active-fleet dashboard derives Normal, Out of Stock, Offline and Needs Restocking; staff and legacy `user` accounts can filter it, while site hosts cannot access fleet data | Scheduled offline incidents/notifications, device-origin heartbeat input and status reuse in other screens/exports. |
+| Machine placement | Site hosts can submit and track proposals; operators review sites; admins decide, install an inactive machine, and activate it after checks | Multi-operator tenancy, live email delivery, and field device checks. See `docs/machine-placement-application.md`. |
 | Replenishment | Generate from alerts, assign, complete, filtered history and history CSV | Edit a task and its quantities, automatic generation, dedicated “today” mobile workflow, item checklist and Directions. |
 | Sales | Legacy user purchases and `transactions`, without a machine reference | Machine/item sales, manual entry, CSV import, analytics. Legacy transactions cannot be attributed to a machine automatically. |
 | Faults, notifications, audit | No complete module for these requirements | Fault lifecycle, in-app and SendGrid delivery, searchable audit trail. |
 | Settings and exports | Default low-stock threshold and offline-hours columns; threshold form; replenishment CSV | Merchant business settings, offline-hours UI, general CSV exports and Google Sheets export. |
 
-**Verification baseline:** The suite passes 64 tests (207 assertions) after the machine dashboard work, the Vite build passes, and dependency audits reported no advisories after the dependency update. PHPUnit currently uses in-memory SQLite; add MySQL 8 integration coverage before release. The dependency and setup changes in the working tree are not yet committed. Preserve and review them before starting feature commits. The local `.env`, demo credentials and API keys must stay out of Git.
+**Verification baseline:** The suite passes 96 tests (442 assertions) after the placement application work, and the Vite build passes. PHPUnit uses in-memory SQLite; add MySQL 8 integration coverage before release. PHP 8.5 emits PDO deprecation notices. The local `.env`, demo credentials and API keys must stay out of Git.
 
 ### Completed slices in the current code
 
 `[x]` means the capability described on that line is implemented and verified at its stated scope. A larger phase task stays `[ ]` until **all** of its acceptance work is complete; partial overlap with a checked slice does not complete the phase task.
 
 - [x] The Laravel app runs locally with an applied database schema, and the frontend assets build.
-- [x] Basic web registration, login/logout, password reset and self-service profile editing exist. Registration currently creates a legacy `user`, not a merchant account.
-- [x] Current routes have basic `admin`, `operator`, `replenisher` and legacy `user` role checks. Centralized policies and full merchant isolation remain open.
+- [x] Basic web registration, login/logout, password reset and self-service profile editing exist. Public registration now creates a site host who can save a machine placement draft and submit it after email verification.
+- [x] Current routes have `admin`, `operator`, `replenisher`, `site_host`, and legacy `user` role checks. Placement applications also have a policy and tested state transitions. Full merchant isolation remains open.
 - [x] Administrators can create, edit, list and delete basic products; legacy users can purchase products, producing user transactions without a machine reference.
 - [x] The demo catalog contains 20 Bangladeshi products with Cloudinary pack images, BDT display prices, categories, search, and filtering. Supplier pricing, active status, and merchant scope remain open.
 - [x] Managers can add and list machines with a text location and initial stock per product.
@@ -44,8 +45,8 @@ This is a working implementation plan, not a claim that every feature in the pro
 
 The following are working design choices so implementation can proceed. Record any changed decision here before modifying its dependent phase.
 
-1. **Merchant boundary:** Create a `merchants` table. Each user belongs to one merchant, and every machine, product, sale, fault, alert, task, setting and audit record is scoped to that merchant. The first registration creates the merchant and its administrator. This supports more than one merchant safely even if the first deployment has only one.
-2. **Roles:** Standardize on `administrator`, `operator`, `replenisher` in product language. Decide whether stored values remain `admin` or are migrated. Migrate the legacy `user` role deliberately; do not silently treat any new public registrant as field staff.
+1. **Merchant boundary:** The academic MVP has one Vendigo operating company. Public registration creates a site host, not an operator administrator. If multiple operating companies are supported later, create a `merchants` table and scope every operational row and application to its operator. Keep operator-administrator onboarding separate from public site-host registration.
+2. **Roles:** Use administrator, operator, and replenisher for staff, and site host for external applicants. Decide whether stored `admin` becomes `administrator` later. Migrate the legacy `user` role deliberately; never give public registrants field or fleet permissions.
 3. **Inventory source of truth:** Add `machine_slots` identified by machine plus slot code. Each slot has one product, capacity and current quantity. Write an append-only `stock_events` record for every manual, device, sale and replenishment adjustment. Keep existing product-wide `quantity_available` only as a documented warehouse balance or retire it after data migration; never present it as machine stock.
 4. **Sales source of truth:** New sales contain machine, item/slot, quantity, sold time, source, unit-price snapshot and total. The existing `transactions` table is a legacy user-purchase flow; do not count it in machine analytics without an explicit machine mapping.
 5. **Machine status:** For active machines use precedence **Offline → Out of Stock → Needs Restocking → Normal**. Before the first report, creation time starts a one-window grace period; the card says “Last report: never.” Offline uses the last **machine-origin report**, not an administrator’s manual edit. Scheduled offline incidents and notifications are separate Phase 3/5 work.
@@ -68,9 +69,9 @@ Each phase is a reviewable vertical slice: migration, backend, permission checks
 ### Phase 1 — Merchant accounts, staff and permissions
 
 - [ ] **P1-01:** Add merchants, merchant membership/ownership and scoped settings. Backfill existing demo users and operational rows into one demo merchant with an additive migration and a rollback plan.
-- [ ] **P1-02:** Make first-time registration create a merchant plus its administrator; provide administrator employee create/edit/deactivate/reset-invite actions. Prevent public registration from creating unrelated operational users.
+- [ ] **P1-02:** Keep public site-host registration separate from staff creation; provide administrator employee create/edit/deactivate/reset-invite actions and a separate merchant-owner onboarding flow only if multi-operator tenancy is added.
 - [ ] **P1-03:** Centralize authorization in policies/gates. Define a role matrix for every web action, API action and export; scope route model binding and queries by merchant. Keep profile editing available to every role.
-- [ ] **P1-04:** Decide and implement email verification/invitation behavior. The current `verified` route middleware does not by itself enforce verification while `User` does not implement `MustVerifyEmail`.
+- [ ] **P1-04:** Site hosts now verify email before application submission. Complete staff invitation and production mail-delivery behavior before this phase is done.
 - [x] **P1-05:** Replace legacy purchase-centric navigation with operations navigation appropriate to each role, without removing old data before its migration is decided.
 
 **Exit:** An administrator can register a merchant and manage employees; two merchants cannot read or mutate one another’s data; each role sees and can perform only its allowed actions.

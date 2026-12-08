@@ -7,6 +7,8 @@ use App\Http\Controllers\LowStockAlertController;
 use App\Http\Controllers\ReplenishmentController;
 use App\Http\Controllers\VendingMachineController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PlacementApplicationController;
+use App\Http\Controllers\PlacementReviewController;
 use App\Http\Middleware\RoleMiddleware;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Auth;
@@ -19,8 +21,25 @@ Route::get('/', function () {
 });
 
 
-Route::middleware('auth', 'verified')->group(function () {
+// A new host can save an incomplete draft before verifying their email.
+Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    Route::middleware(RoleMiddleware::class . ':site_host')->group(function () {
+        Route::get('/applications', [PlacementApplicationController::class, 'index'])->name('applications.index');
+        Route::get('/applications/create', [PlacementApplicationController::class, 'create'])->name('applications.create');
+        Route::post('/applications', [PlacementApplicationController::class, 'store'])->name('applications.store');
+        Route::get('/applications/{application}', [PlacementApplicationController::class, 'show'])->name('applications.show');
+        Route::get('/applications/{application}/edit', [PlacementApplicationController::class, 'edit'])->name('applications.edit');
+        Route::patch('/applications/{application}', [PlacementApplicationController::class, 'update'])->name('applications.update');
+        Route::post('/applications/{application}/withdraw', [PlacementApplicationController::class, 'withdraw'])->name('applications.withdraw');
+        Route::post('/applications/{application}/submit', [PlacementApplicationController::class, 'submit'])
+            ->middleware('verified', 'throttle:5,1')->name('applications.submit');
+    });
+});
+
+// Existing staff accounts predate verification. The public submission action requires it explicitly.
+Route::middleware('auth')->group(function () {
 
     Route::get('/fleet-status', [DashboardController::class, 'fleet'])
         ->middleware(RoleMiddleware::class . ':admin,operator,replenisher,user')->name('fleet.index');
@@ -32,6 +51,11 @@ Route::middleware('auth', 'verified')->group(function () {
         ->middleware(RoleMiddleware::class . ':replenisher')->name('field.stops');
 
     Route::middleware(RoleMiddleware::class . ':admin,operator')->group(function () {
+        Route::get('/placement-requests', [PlacementReviewController::class, 'index'])->name('placement.index');
+        Route::get('/placement-requests/{application}', [PlacementReviewController::class, 'show'])->name('placement.show');
+        Route::post('/placement-requests/{application}/review', [PlacementReviewController::class, 'review'])->name('placement.review');
+        Route::post('/placement-requests/{application}/decision', [PlacementReviewController::class, 'decision'])->name('placement.decision');
+        Route::post('/placement-requests/{application}/schedule', [PlacementReviewController::class, 'schedule'])->name('placement.schedule');
         Route::get('/low-stock-alerts', [LowStockAlertController::class, 'index'])->name('low-stock.index');
         Route::post('/low-stock-alerts/{alert}/acknowledge', [LowStockAlertController::class, 'acknowledge'])->name('low-stock.acknowledge');
         Route::get('/low-stock-alerts/thresholds', [LowStockAlertController::class, 'thresholds'])->name('low-stock.thresholds');
@@ -59,6 +83,9 @@ Route::middleware('auth', 'verified')->group(function () {
         Route::post('/replenishments/{replenishment}/travel-time', [ReplenishmentController::class, 'travelTime'])
             ->middleware('throttle:10,1')->name('replenishments.travel-time');
     });
+
+    Route::post('/machines/{machine}/activate', [VendingMachineController::class, 'activate'])
+        ->middleware(RoleMiddleware::class . ':admin')->name('machines.activate');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

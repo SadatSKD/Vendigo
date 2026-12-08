@@ -1,4 +1,5 @@
 <x-guest-layout>
+    <p class="mb-6 text-sm text-zinc-300">Tell us about your site after creating this account. Vendigo reviews requests before installing a machine.</p>
     <form method="POST" action="{{ route('register') }}">
         @csrf
 
@@ -44,9 +45,7 @@
                 {{ __('Already registered?') }}
             </a>
 
-            <x-primary-button class="ms-4">
-                {{ __('Register') }}
-            </x-primary-button>
+            <button type="submit" class="btn btn-lime ms-4">Create account</button>
         </div>
     </form>
 </x-guest-layout>

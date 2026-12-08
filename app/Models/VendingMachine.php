@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class VendingMachine extends Model
 {
@@ -34,6 +35,7 @@ class VendingMachine extends Model
     public function stocks(): HasMany { return $this->hasMany(MachineProductStock::class); }
     public function alerts(): HasMany { return $this->hasMany(LowStockAlert::class); }
     public function replenishments(): HasMany { return $this->hasMany(Replenishment::class); }
+    public function placementApplication(): HasOne { return $this->hasOne(MachinePlacementApplication::class); }
 
     /** Number of tracked items at or below their effective threshold (item -> machine -> merchant default). */
     public function lowStockCount(int $merchantDefault): int

@@ -2,6 +2,8 @@
 
 **Vendigo** is a lightweight, web-based vending machine operations management system designed for small-scale vending machine operators managing approximately 5–50 machines.
 
+Feature specifications are kept in [docs/](docs/README.md). Add a Markdown specification there whenever a new feature is planned or built.
+
 The system simplifies daily vending operations by providing centralized machine monitoring, inventory management, low-stock alerts, replenishment tracking, fault reporting, notifications, and sales analytics.
 
 Vendigo aims to replace manual spreadsheets, paper records, and disconnected workflows with a centralized platform that helps operators monitor machines, manage staff responsibilities, and make informed operational decisions.
@@ -108,13 +110,14 @@ Vendigo aims to replace manual spreadsheets, paper records, and disconnected wor
 
 ## User Roles
 
-Vendigo supports three primary user roles:
+Vendigo has three staff roles and a separate site-host applicant role:
 
 | Role | Responsibilities |
 |---|---|
 | Administrator | Manages merchant settings, employees, permissions, and data exports. Has full system access. |
 | Operator | Monitors machine status, stock, and sales; manages machines; assigns and closes faults; views analytics. |
 | Replenisher | Views daily restocking tasks, completes replenishment activities, and reports machine faults. |
+| Site host | Registers publicly, proposes a location for a Vendigo-operated machine, and tracks the application. |
 
 ## Technology Stack
 
@@ -169,7 +172,7 @@ The project is organized into three major development modules.
 
 ## Common System Workflows
 
-- **Registration and Authentication:** Secure merchant registration and login/logout for administrators and employees.
+- **Registration and Authentication:** Public site-host registration for machine placement requests, plus login/logout for staff accounts. Staff creation and multi-merchant onboarding remain future work.
 - **Role and Profile Management:** Administrators create employee accounts, assign roles, and manage permissions. Users can update their own profiles.
 - **Stock Monitoring:** Machine stock information is recorded and monitored to identify low-stock conditions.
 - **Replenishment Workflow:** Low-stock alerts generate tasks that operators assign to replenishers for completion.

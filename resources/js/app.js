@@ -151,7 +151,8 @@ if (machineMap) {
                     latitudeInput.value = position.lat.toFixed(7);
                     longitudeInput.value = position.lng.toFixed(7);
                     placeMarker(position);
-                    status.textContent = 'Pin selected but not saved. Check the entrance and select Save destination.';
+                    status.textContent = machineMap.dataset.mapSelectedMessage
+                        || 'Pin selected but not saved. Check the entrance and select Save destination.';
                 });
             }
             loading.remove();

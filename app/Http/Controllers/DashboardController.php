@@ -16,6 +16,10 @@ class DashboardController extends Controller
     {
         $role = $request->user()->role;
 
+        if ($role === 'site_host') {
+            return redirect()->route('applications.index');
+        }
+
         // Existing purchase accounts stay separate until an administrator migrates them.
         if ($role === 'user') {
             return view('dashboard.legacy');
