@@ -1,4 +1,7 @@
 <x-guest-layout>
+    @if(request()->boolean('expired'))
+        <p class="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="alert">Your sign-in page expired. Please enter your password again on this fresh page.</p>
+    @endif
     <!-- Session Status -->
     <x-auth-session-status class="mb-4" :status="session('status')" />
 

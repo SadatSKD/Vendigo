@@ -209,6 +209,7 @@ After pulling code changes, run `composer install`, `npm ci`, and `php artisan m
 | `SQLSTATE[HY000] [2002]` or connection refused | Start XAMPP MySQL. Compare its `my.ini` port with `DB_PORT`; use `127.0.0.1` and the correct credentials. |
 | Unknown database `vendigo` | Create the database in step 3, or update `DB_DATABASE` to the database you actually created. |
 | Login says the session table is missing | Run `php artisan migrate` against the correct database. |
+| `419 Page Expired` when signing in | Open a fresh `http://127.0.0.1:8000/login` tab and sign in again. Keep using the same host (`127.0.0.1` or `localhost`) throughout that session. If it repeats on a fresh page, check that browser cookies are allowed and that `SESSION_DOMAIN=null`, `SESSION_DRIVER=database`, the database connection, and `APP_KEY` remain stable; clear Laravel's config cache and restart the web server after `.env` changes. Vendigo redirects an expired sign-in submission to a fresh login form. |
 | `APP_KEY` missing | Run `php artisan key:generate` for a new `.env`. Never replace the key for an existing installation with stored data. |
 | Vite manifest missing or styles/scripts do not load | Start `npm run dev`, or run `npm run build`. Confirm `npm ci` completed. |
 | Image upload fails | Check the three Cloudinary values, network access, and the image type/size; then `php artisan config:clear` and restart Laravel. |

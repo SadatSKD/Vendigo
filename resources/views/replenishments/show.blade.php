@@ -4,6 +4,7 @@
 @section('content')
 @php
     $user = Auth::user();
+    $routeMapKey = config('services.google_maps.browser_key');
     $pending = $replenishment->status === 'pending';
     $canComplete = $pending && ($user->isManager() || (int) $replenishment->assigned_to === (int) $user->id);
     $checkedCount = $pending ? $replenishment->items->whereNotNull('checked_at')->count() : $replenishment->items->count();
@@ -40,13 +41,20 @@
 
 @if($pending && $replenishment->assigned_to)
     <section class="panel mb-5 p-4" data-route-estimate data-endpoint="{{ route('replenishments.travel-time', $replenishment) }}" data-token="{{ csrf_token() }}">
-        <h2 class="text-sm font-black text-white">Travel to this machine</h2>
-        <p class="mt-1 text-xs text-zinc-400">Get a driving estimate from your current position. Location is used for this request only.</p>
+        <h2 class="text-sm font-black text-white">Route to this machine</h2>
+        <p class="mt-1 text-xs text-zinc-400">Preview the driving route from your current position or a starting address. Location is used for this request only.</p>
         <div class="mt-3 flex flex-col gap-2 sm:flex-row">
             <input class="field min-h-11 flex-1" data-origin-address placeholder="Or type your starting address" aria-label="Starting address">
-            <button class="btn btn-dark min-h-11" type="button" data-route-button>Check travel time</button>
+            <button class="btn btn-dark min-h-11" type="button" data-route-button>Preview route</button>
         </div>
-        <p class="mt-2 text-xs text-zinc-400" data-route-result role="status">You can navigate without checking travel time.</p>
+        <p class="mt-2 text-xs text-zinc-400" data-route-result role="status">Use Navigate for turn-by-turn directions.</p>
+        @if($routeMapKey)
+            <details data-route-map data-map-key="{{ $routeMapKey }}" class="mt-4 hidden rounded-xl border border-ink-500 bg-ink-600 p-3" open>
+                <summary class="cursor-pointer text-sm font-bold text-white">Route map preview</summary>
+                <div data-route-map-canvas class="mt-3 h-64 w-full overflow-hidden rounded-lg sm:h-80" role="region" aria-label="Driving route map to {{ $replenishment->machine->name }}"></div>
+                <p class="mt-2 text-xs text-zinc-300" data-route-map-status role="status">Loading route map…</p>
+            </details>
+        @endif
     </section>
 @endif
 

@@ -64,10 +64,68 @@ if (routeEstimate) {
     const button = routeEstimate.querySelector('[data-route-button]');
     const address = routeEstimate.querySelector('[data-origin-address]');
     const result = routeEstimate.querySelector('[data-route-result]');
+    const mapPanel = routeEstimate.querySelector('[data-route-map]');
+    const mapStatus = mapPanel?.querySelector('[data-route-map-status]');
+    let routeMap;
+    let routeLine;
+    let startMarker;
+    let destinationMarker;
+    let mapLibraries;
+
+    const showRouteMap = async (encodedPolyline) => {
+        mapPanel.classList.remove('hidden');
+        mapPanel.open = true;
+        mapStatus.textContent = 'Loading route map…';
+
+        try {
+            // Loading the browser map happens only after a worker asks for a route.
+            if (!mapLibraries) {
+                setOptions({ key: mapPanel.dataset.mapKey, v: 'weekly' });
+                mapLibraries = Promise.all([
+                    importLibrary('maps'),
+                    importLibrary('geometry'),
+                    importLibrary('marker'),
+                    importLibrary('core'),
+                ]);
+            }
+            const [{ Map, Polyline }, { encoding }, { AdvancedMarkerElement, PinElement }, { LatLngBounds }] = await mapLibraries;
+            const path = encoding.decodePath(encodedPolyline);
+            if (path.length < 2) throw new Error('The route did not contain enough map points.');
+
+            if (!routeMap) {
+                routeMap = new Map(mapPanel.querySelector('[data-route-map-canvas]'), {
+                    center: path[0],
+                    zoom: 12,
+                    mapId: 'DEMO_MAP_ID',
+                    disableDefaultUI: true,
+                    zoomControl: true,
+                    gestureHandling: 'cooperative',
+                });
+                routeLine = new Polyline({ map: routeMap, strokeColor: '#c6ff00', strokeOpacity: 1, strokeWeight: 5 });
+                const startPin = new PinElement({ background: '#13b8a6', borderColor: '#123c39', glyphColor: '#123c39' });
+                const endPin = new PinElement({ background: '#c6ff00', borderColor: '#1b2613', glyphColor: '#1b2613' });
+                startMarker = new AdvancedMarkerElement({ map: routeMap, title: 'Route start', content: startPin.element });
+                destinationMarker = new AdvancedMarkerElement({ map: routeMap, title: 'Machine destination', content: endPin.element });
+            }
+
+            routeLine.setPath(path);
+            startMarker.position = path[0];
+            destinationMarker.position = path[path.length - 1];
+            const bounds = new LatLngBounds();
+            path.forEach((point) => bounds.extend(point));
+            routeMap.fitBounds(bounds, 28);
+            mapStatus.textContent = 'Route preview only. Use Navigate for live turn-by-turn directions.';
+        } catch (error) {
+            mapPanel.classList.add('hidden');
+            mapStatus.textContent = 'The map could not load.';
+            result.textContent += ' Map preview is unavailable; use Navigate.';
+        }
+    };
 
     button.addEventListener('click', async () => {
         button.disabled = true;
         result.textContent = 'Checking the driving route…';
+        mapPanel?.classList.add('hidden');
         try {
             let origin;
             if (address.value.trim()) {
@@ -86,6 +144,11 @@ if (routeEstimate) {
             if (!response.ok) throw new Error('Travel time is unavailable. Use Navigate to open Google Maps.');
             const route = await response.json();
             result.textContent = `About ${route.distance_km} km · ${route.duration_minutes} min driving. Check live traffic in Google Maps.`;
+            if (mapPanel && route.encoded_polyline) {
+                await showRouteMap(route.encoded_polyline);
+            } else {
+                result.textContent += ' Map preview is unavailable; use Navigate.';
+            }
         } catch (error) {
             result.textContent = error.code === 1
                 ? 'Location permission was denied. Type a starting address or use Navigate.'

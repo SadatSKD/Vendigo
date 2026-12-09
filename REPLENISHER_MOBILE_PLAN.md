@@ -80,7 +80,8 @@ No additional key is needed from the project owner for the local build. If the d
 - [x] **D. Complete safely.** All lines post atomically and once; unauthorized access, duplicate submits, and capacity changes are covered by feature tests.
 - [x] **E. Real external API request.** Laravel calls Google Compute Routes on demand with the local demo key and returns distance/ETA. Failure keeps the Navigate action available.
 - [x] **Machine detail map preview.** The right column shows a Google map when configured, a marker for a verified pin, and a map-click pin selector for managers. Unpinned machines show an area overview without claiming an exact location.
+- [x] **Replenisher route preview.** One on-demand Compute Routes request supplies distance, duration, and an encoded path. The stop page draws the path on a collapsible Google map when a browser key is configured; Navigate remains available if the map cannot load.
 - [ ] **F. Test on phones.** Check 320–430 px layouts, tap targets, keyboard/VoiceOver or TalkBack basics, slow network, reassignment, overdue dates, and real navigation to a verified location.
 - [ ] **G. Verify demo destinations.** Existing demo addresses are approximate. Confirm the actual machine entrances and save pins before treating navigation as exact.
 
-**Verification so far:** the feature suite exercises checklist persistence, stock rollback, assignment isolation, machine pins, route success, and route failure. The local Google demo key returned a driving route. Real phone navigation and accessibility checks remain.
+**Verification so far:** the feature suite exercises checklist persistence, stock rollback, assignment isolation, machine pins, route success, and route failure. The local Google demo key returned a driving route with a polyline on 9 December 2026. Real phone navigation and accessibility checks remain.

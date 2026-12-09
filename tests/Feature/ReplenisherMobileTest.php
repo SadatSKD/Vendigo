@@ -159,21 +159,60 @@ class ReplenisherMobileTest extends TestCase
         $this->assertNull($item->fresh()->actual_quantity_added);
     }
 
-    public function test_route_estimate_uses_google_only_on_request_and_keeps_key_server_side(): void
+    public function test_route_request_returns_preview_path_without_exposing_the_server_key(): void
     {
         config()->set('services.google_maps.demo_key', 'test-key');
-        Http::fake(['routes.googleapis.com/*' => Http::response(['routes' => [['distanceMeters' => 4200, 'duration' => '780s']]])]);
+        $encodedPolyline = '_p~iF~ps|U_ulLnnqC_mqNvxq`@';
+        Http::fake(['routes.googleapis.com/*' => Http::response(['routes' => [[
+            'distanceMeters' => 4200,
+            'duration' => '780s',
+            'polyline' => ['encodedPolyline' => $encodedPolyline],
+        ]]])]);
         $worker = User::factory()->create(['role' => 'replenisher']);
         [$task, , , $machine] = $this->stop($worker);
 
         $this->actingAs($worker)->get(route('replenishments.show', $task))->assertOk()->assertDontSee('test-key');
         Http::assertNothingSent();
         $this->postJson(route('replenishments.travel-time', $task), ['latitude' => 23.78, 'longitude' => 90.41])
-            ->assertOk()->assertJson(['distance_km' => 4.2, 'duration_minutes' => 13]);
+            ->assertOk()->assertJson(['distance_km' => 4.2, 'duration_minutes' => 13, 'encoded_polyline' => $encodedPolyline]);
         Http::assertSent(fn ($request) => $request->hasHeader('X-Goog-Api-Key', 'test-key')
-            && $request->hasHeader('X-Goog-FieldMask', 'routes.distanceMeters,routes.duration'));
+            && $request->hasHeader('X-Goog-FieldMask', 'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline'));
         $this->assertStringContainsString('/maps/dir/?', $machine->directionsUrl());
         $this->assertStringContainsString('destination=', $machine->directionsUrl());
+    }
+
+    public function test_stop_page_shows_map_preview_only_with_a_browser_key(): void
+    {
+        $worker = User::factory()->create(['role' => 'replenisher']);
+        [$task] = $this->stop($worker);
+
+        config()->set('services.google_maps.browser_key', 'browser-test-key');
+        $this->actingAs($worker)->get(route('replenishments.show', $task))->assertOk()
+            ->assertSee('data-route-map', false)
+            ->assertSee('browser-test-key');
+
+        config()->set('services.google_maps.browser_key', null);
+        $this->get(route('replenishments.show', $task))->assertOk()
+            ->assertDontSee('data-route-map', false)
+            ->assertSee('Preview route');
+    }
+
+    public function test_route_estimate_still_works_when_google_omits_the_preview_path(): void
+    {
+        config()->set('services.google_maps.demo_key', 'test-key');
+        Http::fake(['routes.googleapis.com/*' => Http::response(['routes' => [[
+            'distanceMeters' => 1000, 'duration' => '300s',
+        ]]])]);
+        $worker = User::factory()->create(['role' => 'replenisher']);
+        [$task] = $this->stop($worker);
+
+        $this->actingAs($worker)->postJson(route('replenishments.travel-time', $task), [
+            'origin_address' => 'Banani, Dhaka',
+        ])->assertOk()->assertJson([
+            'distance_km' => 1.0,
+            'duration_minutes' => 5,
+            'encoded_polyline' => null,
+        ]);
     }
 
     public function test_route_error_keeps_navigation_available(): void

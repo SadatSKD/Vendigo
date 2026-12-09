@@ -7,3 +7,4 @@ Each feature file should cover its purpose, users, workflow, screens, data model
 ## Features
 
 - [Machine placement application](machine-placement-application.md) — implemented core workflow
+- [Replenisher mobile page](replenisher-mobile-page.md) — core workflow and in-app route preview implemented; field checks remain
