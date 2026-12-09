@@ -18,14 +18,15 @@ Route::get('/', function () {
         return redirect()->route('dashboard');
     }
     return view('welcome');
-});
+})->name('home');
 
 
 // A new host can save an incomplete draft before verifying their email.
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-    Route::middleware(RoleMiddleware::class . ':site_host')->group(function () {
+    // Legacy customer accounts can apply without changing their existing role.
+    Route::middleware(RoleMiddleware::class . ':site_host,user')->group(function () {
         Route::get('/applications', [PlacementApplicationController::class, 'index'])->name('applications.index');
         Route::get('/applications/create', [PlacementApplicationController::class, 'create'])->name('applications.create');
         Route::post('/applications', [PlacementApplicationController::class, 'store'])->name('applications.store');
@@ -34,7 +35,7 @@ Route::middleware('auth')->group(function () {
         Route::patch('/applications/{application}', [PlacementApplicationController::class, 'update'])->name('applications.update');
         Route::post('/applications/{application}/withdraw', [PlacementApplicationController::class, 'withdraw'])->name('applications.withdraw');
         Route::post('/applications/{application}/submit', [PlacementApplicationController::class, 'submit'])
-            ->middleware('verified', 'throttle:5,1')->name('applications.submit');
+            ->middleware('throttle:5,1')->name('applications.submit');
     });
 });
 
@@ -103,3 +104,4 @@ Route::middleware(['auth', RoleMiddleware::class . ':admin'])->group(function ()
 });
 
 require __DIR__ . '/auth.php';
+require __DIR__ . '/assistant.php';

@@ -8,3 +8,4 @@ Each feature file should cover its purpose, users, workflow, screens, data model
 
 - [Machine placement application](machine-placement-application.md) — implemented core workflow
 - [Replenisher mobile page](replenisher-mobile-page.md) — core workflow and in-app route preview implemented; field checks remain
+- [Floating AI chatbot](floating-ai-chatbot.md) — Vendigo Monu first release implemented; update its route and knowledge catalog as features are added

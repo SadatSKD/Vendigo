@@ -95,6 +95,9 @@ MAIL_MAILER=log
 CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
+
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-flash-lite-latest
 ```
 
 Set `DB_PASSWORD` to your local database user's password if it has one. Keep the other settings from `.env.example` unless you have a reason to change them. On a new installation, generate the application key **once** after creating `.env`:
@@ -105,7 +108,9 @@ php artisan key:generate
 
 For image uploads, obtain your own cloud name, API key, and API secret from the [Cloudinary Console](https://cloudinary.com/documentation/finding_your_credentials_tutorial) and fill in all three `CLOUDINARY_...` values in `.env`. Product, machine, and profile image uploads use these server-side credentials. You can leave them blank while setting up the rest of the app, but image uploads will fail until they are configured. Keep the API secret private; never put real credentials in this guide, `.env.example`, a commit, or a screenshot. `.env` is ignored by Git.
 
-Public registration creates a site-host account that can request a Vendigo-operated machine. The host can save a draft immediately but must verify their email before submitting it. With the local `MAIL_MAILER=log` setting, the signed verification link is written to `storage/logs/laravel.log`; open it in the same browser. For real delivery, configure a mail transport. New site photos also use Cloudinary. See [the placement feature specification](docs/machine-placement-application.md).
+Vendigo Monu, the floating help chatbot, needs a [Google AI Studio API key](https://aistudio.google.com/apikey) in the private `GEMINI_API_KEY` value. The key stays on the Laravel server. `GEMINI_MODEL` selects a model available to your AI Studio project; the example currently uses `gemini-flash-lite-latest`. If the key or model is unavailable, the chatbot still gives limited built-in answers about requesting a machine and unpublished pricing. See [the chatbot specification](docs/floating-ai-chatbot.md). Do not commit the key or place it in a `VITE_` variable.
+
+Public registration creates a site-host account that can request a Vendigo-operated machine. Existing `user` accounts can also apply without changing roles or losing their existing pages. Any signed-in applicant can save a draft and submit it after completing the required site details. Email verification remains available but is not required for submission while this academic build uses `MAIL_MAILER=log`; verification links are written to `storage/logs/laravel.log` instead of reaching an inbox. For real delivery, configure a mail transport. New site photos also use Cloudinary. See [the placement feature specification](docs/machine-placement-application.md).
 
 The replenisher stop page can open Google Maps navigation without configuration. Its optional **Check travel time** button calls Google's Compute Routes API through Laravel. The machine detail page also shows a map preview beside the machine information. For a classroom prototype, obtain a [Maps Demo Key](https://developers.google.com/maps/demo-key) and set `GOOGLE_MAPS_DEMO_KEY=` in `.env`. The Routes request keeps this key on the server; the interactive map loads the key in the browser, where users can see it. For a public deployment, set a separate website-restricted `GOOGLE_MAPS_BROWSER_KEY=` and use appropriately restricted server credentials. Demo keys have daily limits and are for testing only; if the limit is reached, the Google Maps **Navigate** link still works. On phones, browser location permission may require HTTPS; the worker can type a starting address instead.
 

@@ -3,7 +3,7 @@
 @section('breadcrumb', 'MY APPLICATIONS / FORM')
 @section('content')
 @php($mapKey = config('services.google_maps.browser_key'))
-<x-v.page-header eyebrow="Site host" :title="$application ? 'Edit application draft' : 'Request a vending machine'" subtitle="Describe the site. You can save an incomplete draft and submit it after checking the details.">
+<x-v.page-header eyebrow="Machine request" :title="$application ? 'Edit application draft' : 'Request a vending machine'" subtitle="Describe the site. You can save an incomplete draft and submit it after checking the details.">
     <x-slot:actions><a class="btn btn-dark" href="{{ $application ? route('applications.show', $application) : route('applications.index') }}">Back</a></x-slot:actions>
 </x-v.page-header>
 <form method="POST" action="{{ $application ? route('applications.update', $application) : route('applications.store') }}" enctype="multipart/form-data" data-machine-location-form class="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(17rem,1fr)]">

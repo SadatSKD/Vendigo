@@ -34,7 +34,7 @@ class MachinePlacementApplicationTest extends TestCase
         return $application;
     }
 
-    public function test_public_registration_creates_a_site_host_and_keeps_legacy_accounts_separate(): void
+    public function test_public_registration_creates_a_site_host_and_older_customers_can_open_applications(): void
     {
         $this->post('/register', ['name' => 'New Host', 'email' => 'host@example.com', 'password' => 'password', 'password_confirmation' => 'password'])
             ->assertRedirect(route('dashboard', absolute: false));
@@ -44,7 +44,9 @@ class MachinePlacementApplicationTest extends TestCase
         $this->get(route('fleet.index'))->assertForbidden();
 
         $legacy = User::factory()->create(['role' => 'user']);
-        $this->actingAs($legacy)->get(route('applications.index'))->assertForbidden();
+        $this->actingAs($legacy)->get(route('applications.index'))->assertOk()->assertSee('Request a machine');
+        $this->get(route('dashboard'))->assertOk()->assertSee('Request a machine');
+        $this->assertSame('user', $legacy->fresh()->role);
     }
 
     public function test_host_can_save_a_draft_then_submit_only_complete_site_details(): void
@@ -62,13 +64,34 @@ class MachinePlacementApplicationTest extends TestCase
         $this->actingAs($host)->get(route('applications.edit', $application))->assertForbidden();
     }
 
-    public function test_unverified_host_can_save_draft_but_must_verify_before_submission(): void
+    public function test_unverified_host_can_submit_when_site_details_are_complete(): void
     {
         $host = User::factory()->unverified()->create(['role' => 'site_host']);
         $this->actingAs($host)->post(route('applications.store'), $this->completeSite())->assertRedirect();
         $application = MachinePlacementApplication::firstOrFail();
-        $this->actingAs($host)->post(route('applications.submit', $application))->assertRedirect(route('verification.notice'));
-        $this->assertSame('draft', $application->fresh()->status);
+        $this->actingAs($host)->post(route('applications.submit', $application))->assertRedirect(route('applications.show', $application));
+        $this->assertSame('submitted', $application->fresh()->status);
+        $this->assertNull($host->fresh()->email_verified_at);
+    }
+
+    public function test_older_unverified_customer_can_apply_without_gaining_staff_access(): void
+    {
+        $customer = User::factory()->unverified()->create(['role' => 'user']);
+        $other = User::factory()->create(['role' => 'user']);
+
+        $this->actingAs($customer)->get(route('applications.create'))->assertOk();
+        $this->post(route('applications.store'), $this->completeSite())->assertRedirect();
+        $application = MachinePlacementApplication::firstOrFail();
+        $this->assertSame($customer->id, $application->applicant_id);
+        $this->post(route('applications.submit', $application))->assertRedirect(route('applications.show', $application));
+        $this->assertSame('submitted', $application->fresh()->status);
+        $this->get(route('applications.index'))->assertOk()->assertSee($application->reference);
+        $this->get(route('placement.index'))->assertForbidden();
+        $this->assertSame('user', $customer->fresh()->role);
+
+        $this->actingAs($other)->get(route('applications.show', $application))->assertForbidden();
+        $this->actingAs(User::factory()->create(['role' => 'replenisher']))
+            ->get(route('applications.create'))->assertForbidden();
     }
 
     public function test_applicant_cannot_read_another_application_or_staff_notes(): void

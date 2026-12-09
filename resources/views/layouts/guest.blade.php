@@ -37,5 +37,6 @@
             </div>
         </aside>
     </div>
+    <x-assistant.widget />
 </body>
 </html>

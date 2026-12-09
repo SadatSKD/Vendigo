@@ -109,5 +109,6 @@
         @endif
     </div>
 </div>
+<x-assistant.widget />
 </body>
 </html>

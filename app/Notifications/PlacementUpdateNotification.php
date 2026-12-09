@@ -23,7 +23,7 @@ class PlacementUpdateNotification extends Notification
             'application_id' => $this->application->id,
             'reference' => $this->application->reference,
             'message' => $this->message,
-            'url' => $notifiable->role === 'site_host'
+            'url' => $notifiable->canApplyForMachine()
                 ? route('applications.show', $this->application)
                 : route('placement.show', $this->application),
         ];

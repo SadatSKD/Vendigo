@@ -33,5 +33,6 @@
             </div>
         </section>
     </main>
+    <x-assistant.widget />
 </body>
 </html>

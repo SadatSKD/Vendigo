@@ -11,7 +11,7 @@ The academic MVP supports one Vendigo operating company. If the product later su
 
 ### Integration points
 
-- `RegisteredUserController` now creates role `site_host`. Existing `user` rows retain the legacy purchase/Account Review flow; they are not converted automatically.
+- `RegisteredUserController` creates role `site_host`. Existing `user` rows retain their legacy pages and can now use the applicant flow without changing roles or database rows.
 - `VendingMachineController::store` and `/machines/create` remain restricted to admins/operators. Applicants use separate application routes. Installation through an approved application is admin-only.
 - `vending_machines` still represents real machines. Installation creates a linked inactive machine; an admin activates it after checking the site, initial stock, and reporting setup.
 - The machine map preview and Cloudinary upload service are reused. A written address works if the map is unavailable; application photos use a separate Cloudinary folder.
@@ -24,7 +24,7 @@ The academic MVP supports one Vendigo operating company. If the product later su
 | Operator | Search and review all applications; add internal notes; schedule/record site visit; recommend a decision | Final approval/rejection, machine activation, changing applicant ownership |
 | Admin | All review actions; approve/reject with reason; schedule installation; link a newly installed machine and activate it | Skipping required review/audit records |
 | Replenisher | No application access in the MVP | Applicant details and placement decisions |
-| Legacy `user` | Existing behavior until explicitly migrated | New applicant routes unless the account is deliberately converted |
+| Legacy `user` | Existing account and fleet pages, plus create, submit, view, and withdraw own applications | Other applicants' records, internal notes, and staff review actions |
 
 Use Laravel policies or equivalent server-side checks on every action and route-model lookup. Menu visibility is only a UI convenience. Site hosts must never receive all-fleet data through `/fleet-status` or an API endpoint.
 
@@ -100,13 +100,13 @@ Store `application_id`, nullable `actor_id`, `from_status`, `to_status`, `public
 
 ## 7. Web routes and server contract
 
-All routes use `auth`, CSRF protection, server-side validation, and policies/role checks. Laravel's email-verification contract applies to new site hosts, and **Submit** uses `verified` middleware. Draft routes use `auth` so an unverified host can save work. Existing staff accounts predate verification; staff decisions use role checks while staff invitation and verification policy remain future work.
+All routes use `auth`, CSRF protection, server-side validation, and policies/role checks. Applicant routes accept `site_host` and older `user` accounts. Submission requires complete site details and is throttled, but email verification is not a prerequisite while the academic installation writes email only to a local log. Verification remains available and should become a required step when real email delivery is configured. Staff decisions use role checks.
 
 | Method and path | Name | Access / behavior |
 | --- | --- | --- |
-| `GET /applications` | `applications.index` | Site host: own list |
-| `GET /applications/create` | `applications.create` | Site host: form |
-| `POST /applications` | `applications.store` | Site host: create draft |
+| `GET /applications` | `applications.index` | Site host or legacy user: own list |
+| `GET /applications/create` | `applications.create` | Site host or legacy user: form |
+| `POST /applications` | `applications.store` | Site host or legacy user: create draft |
 | `GET /applications/{application}` | `applications.show` | Owner only |
 | `GET /applications/{application}/edit` | `applications.edit` | Owner; draft only |
 | `PATCH /applications/{application}` | `applications.update` | Owner; draft only |
@@ -125,13 +125,13 @@ The implementation uses `PlacementApplicationController`, `PlacementReviewContro
 
 ## 8. Notifications and external services
 
-- Laravel database notifications cover submission, visit scheduling, decisions, installation, and activation. Site hosts receive registration verification email through the configured Laravel mailer. With `MAIL_MAILER=log` in local development, find the signed verification link in `storage/logs/laravel.log`. General application-update emails are not yet sent; the in-app timeline and notification lists work without a mail provider.
+- Laravel database notifications cover submission, visit scheduling, decisions, installation, and activation. Applicant links work for both `site_host` and legacy `user` accounts. New site hosts receive a registration verification email through the configured Laravel mailer. With `MAIL_MAILER=log` in local development, the signed link is written to `storage/logs/laravel.log` rather than delivered. General application-update emails are not yet sent; the in-app timeline and notification lists work without a mail provider.
 - Reuse the existing map key and text-address fallback. The applicant pin is explicitly provisional; only staff-verified coordinates become the machine navigation destination.
 - Use the existing Cloudinary service for the optional photo, adapting it to the application model/folder. On a failed upload, show an error and avoid a partially submitted application. Do not expose Cloudinary secrets or a server-only key in HTML.
 
 ## 9. Build order and acceptance checks
 
-1. [x] Add the `site_host` role without changing existing `user` accounts. Change public registration and site-host navigation/dashboard. Staff accounts remain separate.
+1. [x] Add the `site_host` role without changing existing `user` accounts. Public registration creates site hosts; older customer accounts retain their pages and can also apply. Staff accounts remain separate.
 2. [x] Add the two application tables, models, relationships, policy, and transition service. The additive migration preserves existing users and machines. A Laravel notifications table is included.
 3. [x] Build applicant draft, submit, list, detail, and withdraw screens, plus the searchable staff queue, visit review, admin decision, and installation linkage.
 4. [x] Add optional map/photo handling and in-app notifications. [ ] Live-test Cloudinary and Maps on a browser/device. [ ] Add a dedicated demo application seeder if a presentation requires one.
@@ -142,6 +142,6 @@ The implementation uses `PlacementApplicationController`, `PlacementReviewContro
 - Models and transitions: `app/Models/MachinePlacementApplication.php`, `app/Models/MachinePlacementEvent.php`, and `app/Services/PlacementTransitionService.php`.
 - Web actions and validation: `app/Http/Controllers/PlacementApplicationController.php`, `app/Http/Controllers/PlacementReviewController.php`, `app/Http/Requests/PlacementApplicationRequest.php`, policy, and `routes/web.php`.
 - UI: `resources/views/applications/`, `resources/views/placement/`, registration, welcome, navigation, and machine creation/detail views.
-- Automated verification: `tests/Feature/MachinePlacementApplicationTest.php` covers registration, draft/submit, verification, ownership, review permissions, decision validation, queue filters, installation, duplicate prevention, and activation. The complete suite passed with 96 tests and 442 assertions on 9 December 2026. PHP 8.5 emits a pre-existing PDO deprecation notice.
+- Automated verification: `tests/Feature/MachinePlacementApplicationTest.php` covers registration, legacy customer access, draft/submit, ownership, review permissions, decision validation, queue filters, installation, duplicate prevention, and activation. The complete suite passed with 105 tests and 507 assertions on 9 December 2026. PHP 8.5 emits a pre-existing PDO deprecation notice.
 
-Acceptance tests must prove: registration creates `site_host`; an applicant can submit and track only their own request; a guessed ID from another account is denied; legacy `user` and replenisher cannot reach the queue; operator cannot make the final decision; invalid transitions and duplicate installation are rejected; rejection requires a reason; unapproved applications never appear in the fleet; the linked machine remains inactive until activation checks pass; optional image and map failures leave a usable text-based form.
+Acceptance tests must prove: registration creates `site_host`; an older unverified `user` can submit and track only their own request without gaining staff access; a guessed ID from another account is denied; replenisher cannot use applicant routes; operator cannot make the final decision; invalid transitions and duplicate installation are rejected; rejection requires a reason; unapproved applications never appear in the fleet; the linked machine remains inactive until activation checks pass; optional image and map failures leave a usable text-based form.

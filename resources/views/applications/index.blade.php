@@ -2,17 +2,9 @@
 @section('title', 'My Applications')
 @section('breadcrumb', 'MY APPLICATIONS')
 @section('content')
-<x-v.page-header eyebrow="Site host" title="My applications" subtitle="Ask Vendigo to install and operate a machine at your location. Track each request here.">
+<x-v.page-header eyebrow="Machine requests" title="My applications" subtitle="Ask Vendigo to install and operate a machine at your location. Track each request here.">
     <x-slot:actions><a class="btn btn-lime" href="{{ route('applications.create') }}">Request a machine</a></x-slot:actions>
 </x-v.page-header>
-
-@unless(Auth::user()->hasVerifiedEmail())
-    <div class="panel mb-5 p-5 text-sm text-zinc-300">
-        <strong class="text-white">Verify your email before submitting.</strong>
-        <p class="mt-1">You can save a draft now. Check your inbox for the verification link.</p>
-        <form method="POST" action="{{ route('verification.send') }}" class="mt-3">@csrf<button class="btn btn-dark">Send verification email again</button></form>
-    </div>
-@endunless
 
 @if($notifications->isNotEmpty())
     <x-v.section title="Updates" subtitle="Recent messages about your applications" />

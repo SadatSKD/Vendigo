@@ -10,7 +10,7 @@ class PlacementApplicationRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->role === 'site_host';
+        return $this->user()?->canApplyForMachine() === true;
     }
 
     public function rules(): array

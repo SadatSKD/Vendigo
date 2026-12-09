@@ -47,6 +47,12 @@ class User extends Authenticatable implements MustVerifyEmail
         return in_array($this->role, self::MANAGER_ROLES, true);
     }
 
+    /** New site hosts and older customer accounts may request a Vendigo machine. */
+    public function canApplyForMachine(): bool
+    {
+        return in_array($this->role, ['site_host', 'user'], true);
+    }
+
     public function placementApplications(): HasMany
     {
         return $this->hasMany(MachinePlacementApplication::class, 'applicant_id');

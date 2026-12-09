@@ -28,6 +28,7 @@ return [
     ],
     'user' => [
         ['route' => 'dashboard', 'match' => 'dashboard', 'label' => 'Account', 'icon' => 'overview', 'active' => 'bg-lime-950'],
+        ['route' => 'applications.index', 'match' => 'applications.*', 'label' => 'My Applications', 'icon' => 'machine', 'active' => 'bg-lime-950'],
         ['route' => 'fleet.index', 'match' => 'fleet.*', 'label' => 'Fleet Status', 'icon' => 'fleet', 'active' => 'bg-orange-950'],
     ],
     'site_host' => [

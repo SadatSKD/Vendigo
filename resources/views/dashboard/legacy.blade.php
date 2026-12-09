@@ -2,9 +2,9 @@
 @section('title', 'Account Review')
 @section('breadcrumb', 'ACCOUNT')
 @section('content')
-<x-v.page-header eyebrow="Account" title="Account Review" subtitle="This older account is not assigned an operations role." />
+<x-v.page-header eyebrow="Account" title="Your account" subtitle="Request a Vendigo-operated machine for your location." />
 <div class="panel max-w-2xl p-6 text-sm text-zinc-300">
-    <p>Your account has the legacy customer role. You can still view Fleet Status. An administrator needs to assign an operations role before you can manage machines or perform replenishment work.</p>
-    <div class="mt-5 flex gap-2"><a class="btn btn-lime" href="{{ route('fleet.index') }}">View Fleet Status</a><a class="btn btn-dark" href="{{ route('profile.edit') }}">My profile</a></div>
+    <p>Tell us about your site. Vendigo will review the request and, if approved, install and operate the machine.</p>
+    <div class="mt-5 flex flex-wrap gap-2"><a class="btn btn-lime" href="{{ route('applications.create') }}">Request a machine</a><a class="btn btn-dark" href="{{ route('applications.index') }}">My applications</a><a class="btn btn-dark" href="{{ route('fleet.index') }}">View Fleet Status</a></div>
 </div>
 @endsection
