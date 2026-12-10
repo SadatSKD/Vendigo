@@ -34,6 +34,7 @@ class PlacementApplicationRequest extends FormRequest
             'preferred_products.*' => [Rule::in(MachinePlacementApplication::PRODUCT_PREFERENCES)],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'remove_image' => ['sometimes', 'boolean'],
+            'intent' => ['nullable', Rule::in(['draft', 'submit'])],
         ];
     }
 

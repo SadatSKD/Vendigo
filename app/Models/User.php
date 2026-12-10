@@ -36,7 +36,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'remember_token',
     ];
 
-    /** Roles that manage machines, thresholds and replenishment tasks. */
+    /** Roles that manage machine details and replenishment; only admins change thresholds. */
     public const MANAGER_ROLES = ['admin', 'operator'];
 
     /** Only replenisher accounts may be assigned field work. */

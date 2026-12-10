@@ -14,16 +14,16 @@ This is a working implementation plan, not a claim that every feature in the pro
 | --- | --- | --- |
 | Runtime | Laravel 12, PHP 8.4, Blade, Tailwind 3; local XAMPP MariaDB on port 3307 | Proposal names Laravel 11 and MySQL 8. Keep Laravel 12 unless a course or deployment rule requires 11. Test migrations and queries on MySQL 8 before Forge deployment. |
 | Accounts | Public registration creates a `site_host` who can apply for Vendigo machine placement; staff retain `admin`, `operator`, `replenisher`, and legacy `user` roles | Employee management, consistent policies, legacy `user` migration, and separate merchant onboarding if multiple operating companies are supported. Site hosts must verify email before submitting. |
-| Machines | List/create with text location, model, contact, threshold, initial product stock | Edit/deactivate, map picker and coordinates, machine detail and status filters. |
-| Catalog and stock | Basic products; one `machine_product_stocks` row per machine/product; thresholds and low-stock alerts | Category/active status, actual slots, manual stock entry after creation, timestamped stock history, machine stock API. The current unique machine/product key cannot represent two slots with the same item. |
+| Machines | List/create and full edit with address, model, contact, threshold, and stock; map picker; status filters; audited deactivation and reactivation | Manager browser check of map clicks and phone layout; MySQL 8 deployment check. See `docs/machine-management.md`. |
+| Catalog and stock | Basic products; one `machine_product_stocks` row per machine/product; thresholds, low-stock alerts, manual count form, timestamped history, and machine stock-report API | Category/active status and actual physical slots. The current unique machine/product key cannot represent two slots with the same item. |
 | Status | Full active-fleet dashboard derives Normal, Out of Stock, Offline and Needs Restocking; staff and legacy `user` accounts can filter it, while site hosts cannot access fleet data | Scheduled offline incidents/notifications, device-origin heartbeat input and status reuse in other screens/exports. |
 | Machine placement | Site hosts can submit and track proposals; operators review sites; admins decide, install an inactive machine, and activate it after checks | Multi-operator tenancy, live email delivery, and field device checks. See `docs/machine-placement-application.md`. |
-| Replenishment | Generate from alerts, assign, complete, filtered history and history CSV | Edit a task and its quantities, automatic generation, dedicated “today” mobile workflow, item checklist and Directions. |
+| Replenishment | Automatic alert-based plans, editable quantities, assignment, cancellation/retry, mobile checklist, route preview, completion and history CSV | Physical slot IDs, warehouse inventory and real-phone accessibility review. |
 | Sales | Legacy user purchases and `transactions`, without a machine reference | Machine/item sales, manual entry, CSV import, analytics. Legacy transactions cannot be attributed to a machine automatically. |
 | Faults, notifications, audit | No complete module for these requirements | Fault lifecycle, in-app and SendGrid delivery, searchable audit trail. |
 | Settings and exports | Default low-stock threshold and offline-hours columns; threshold form; replenishment CSV | Merchant business settings, offline-hours UI, general CSV exports and Google Sheets export. |
 
-**Verification baseline:** The suite passes 96 tests (442 assertions) after the placement application work, and the Vite build passes. PHPUnit uses in-memory SQLite; add MySQL 8 integration coverage before release. PHP 8.5 emits PDO deprecation notices. The local `.env`, demo credentials and API keys must stay out of Git.
+**Verification baseline:** The direct application submission flow passed 120 tests (651 assertions) and the Vite build. PHPUnit uses in-memory SQLite; the additive migrations also ran against local MariaDB. Add MySQL 8 integration coverage before release. PHP 8.5 emits PDO deprecation notices. The local `.env`, demo credentials and API keys must stay out of Git.
 
 ### Completed slices in the current code
 
@@ -79,17 +79,17 @@ Each phase is a reviewable vertical slice: migration, backend, permission checks
 ### Phase 2 — Catalog, slots, machine management and stock input
 
 - [ ] **P2-01:** Expand product catalog with category, active status, unit price and merchant scope. Add validation, search and safe deactivation. Define whether warehouse stock is in scope; separate it from machine quantities.
-- [ ] **P2-02:** Add machine edit, detail and deactivate/reactivate flows. Store address plus latitude/longitude. Integrate a Google Maps location picker with a manual address fallback and restricted browser key.
+- [x] **P2-02:** Add machine edit, detail and deactivate/reactivate flows. Store address plus latitude/longitude. Integrate a Google Maps location picker with a manual address fallback and restricted browser key. Browser map field checks remain in `docs/machine-management.md`.
 - [ ] **P2-03:** Introduce machine slots (`slot_code`, product, capacity, current quantity, optional item threshold). Migrate existing machine/product stock rows into one slot each, retaining quantities and thresholds. Support more than one slot for the same product and keep a stable slot identifier.
-- [ ] **P2-04:** Build manager manual stock entry with timestamp, actor, reason and before/after quantity. Validate 0 ≤ quantity ≤ capacity and record an immutable stock event. Reconcile low-stock alerts after each accepted change.
-- [ ] **P2-05:** Add per-machine credentials and a versioned stock-report/heartbeat API. Validate payloads, authenticate the machine, rate-limit, use idempotency keys and return structured errors. Record device report time separately from manual edit time. Provide a documented curl/Postman simulator.
+- [x] **P2-04:** Manager manual stock entry records timestamp, actor, reason, and before/after quantity on the current product-per-machine balance. It validates capacity and synchronizes alerts. Physical slot migration remains P2-03. See `docs/stock-entry.md`.
+- [x] **P2-05:** Per-machine credentials and a versioned stock-report/heartbeat API validate full snapshots, rate-limit, use idempotency keys and separate device contact from manual edits. See `docs/stock-entry.md` for the PowerShell simulator and remaining browser field checks.
 
 **Exit:** A manager can configure a machine with repeated products in different slots, correct stock and see history; a simulated machine can submit a report without a user login; another merchant or machine cannot write to it.
 
 ### Phase 3 — Status, low stock and offline detection
 
 - [ ] **P3-01:** Move status calculation into one tested service/query, applying the decision in Section 2 consistently on cards, lists, filters and exports. Cover inactive and not-yet-reporting machines explicitly.
-- [ ] **P3-02:** Extend the existing threshold precedence (slot/item → machine → merchant default) to the new slot model. Trigger or resolve alerts when stock, threshold, slot or machine activity changes; remove the current dependence on dashboard page loads for synchronization.
+- [ ] **P3-02:** Extend the implemented item → machine → default alert workflow to physical slots after P2-03. Current stock writes, threshold edits and machine lifecycle actions reconcile immediately; a scheduled scan repairs missed changes. See `docs/low-stock-alerts.md`.
 - [ ] **P3-03:** Add a scheduled offline scan using configurable `offline_after_hours`, with an offline event/incident record and recovery transition. Prevent duplicate alerts and notifications on repeated scans.
 - [x] **P3-04:** Build a full fleet dashboard with status filters, counts, last-report time and a bounded automatic refresh interval. Preserve filters and show a clear empty state on phone and desktop.
 
@@ -97,8 +97,8 @@ Each phase is a reviewable vertical slice: migration, backend, permission checks
 
 ### Phase 4 — Replenishment planning and field workflow
 
-- [ ] **P4-01:** Generate tasks automatically from eligible low-stock slots while retaining a manager-triggered option. Enforce one open task per machine/incident as appropriate and calculate suggested quantity from slot capacity minus current stock.
-- [ ] **P4-02:** Let operators edit planned items/quantities, assign a replenisher, set a due date and cancel/reopen a task under defined rules. Record changes and prevent stale or duplicate assignments.
+- [x] **P4-01:** Generate tasks automatically from eligible low-stock product rows while retaining a manager-triggered option. Enforce one open task per machine and calculate suggested quantity from capacity minus current stock. Physical slot IDs remain dependent on P2-03.
+- [x] **P4-02:** Let operators edit planned items/quantities, assign a replenisher, set a service date and cancel/retry a task under defined rules. Record changes and prevent stale or duplicate assignments.
 - [x] **P4-03:** Build a touch-friendly Today/My Stops page with service dates, assigned-only search, saved item checklist, actual quantities and completion notes. Real phone accessibility review remains.
 - [x] **P4-04:** Integrate Google Maps navigation links and on-demand Google Routes Compute Routes for distance/ETA, with typed-origin, missing-pin and API failure fallbacks. Verify actual destinations on phones before deployment.
 - [ ] **P4-05:** Complete stock and history atomically. Extend existing history filters/CSV to slot and item details; distinguish suggested from actual quantities and capture completion time/person.
@@ -150,7 +150,7 @@ Each phase is a reviewable vertical slice: migration, backend, permission checks
 | Merchant registration/login; employee roles/profile | 1 | Auth/profile exist; merchant and employee flows incomplete |
 | Machine add/edit/deactivate; Google Maps | 2 | Add/list with text location |
 | Product catalog and slot configuration | 2 | Basic products and machine/product stock |
-| Manual and machine-API stock entry with timestamps | 2 | Initial stock and restock update only |
+| Manual and machine-API stock entry with timestamps | 2 | Product-per-machine entry, history, and full-snapshot API implemented; physical slot support remains P2-03 |
 | Status dashboard, filters, auto-refresh | 3 | Four-state full-fleet dashboard implemented; scheduled offline incidents and other-screen reuse remain |
 | Low-stock thresholds and alerts | 2–3 | Partial, synchronized during page requests |
 | Offline detection and notification | 3, 5 | Settings field exists; detection absent |
@@ -191,6 +191,6 @@ No real credentials are required to start domain-model or UI work. Use configura
 
 ## 7. Suggested next build slice
 
-Start with **P0-01 through P1-03**: preserve the working baseline, add merchant ownership, fix registration/roles, and enforce policies. These tasks prevent later machine, stock, sales and export work from introducing cross-merchant data leaks. After that, implement the slot model in **P2-01 through P2-04** before building device reporting or analytics.
+Start with **P0-01 through P1-03**: preserve the working baseline, add merchant ownership, fix registration/roles, and enforce policies. These tasks prevent later machine, stock, sales and export work from introducing cross-merchant data leaks. Product-level stock entry can be built on the current machine/product balance as scoped in `docs/stock-entry.md`; complete **P2-03** before claiming physical slot accuracy or accepting slot-level hardware payloads. Build device reporting and analytics only after their stock identity and audit rules are explicit.
 
 For each subsequent work session: pick the next unchecked task whose dependencies are complete, implement the vertical slice, run its focused tests and the baseline gates, update its checkbox and decision log, and record any remaining risk here.

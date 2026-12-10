@@ -16,7 +16,7 @@ return [
         ['route' => 'dashboard', 'match' => 'dashboard', 'label' => 'Today', 'icon' => 'overview', 'active' => 'bg-lime-950'],
         ['route' => 'fleet.index', 'match' => 'fleet.*', 'label' => 'Fleet Status', 'icon' => 'fleet', 'active' => 'bg-orange-950'],
         ['route' => 'machines.index', 'match' => 'machines.*', 'label' => 'Machines', 'icon' => 'machine', 'active' => 'bg-orange-950'],
-        ['route' => 'placement.index', 'match' => 'placement.*', 'label' => 'Placement Requests', 'icon' => 'machine', 'active' => 'bg-lime-950'],
+        ['route' => 'placement.index', 'match' => 'placement.*', 'label' => 'Site Assessments', 'icon' => 'machine', 'active' => 'bg-lime-950'],
         ['route' => 'products.index', 'match' => 'products.*', 'label' => 'Product Catalog', 'icon' => 'products', 'active' => 'bg-red-950'],
         ['route' => 'low-stock.index', 'match' => 'low-stock.*', 'label' => 'Stock & Alerts', 'icon' => 'alerts', 'active' => 'bg-purple-950'],
         ['route' => 'replenishments.index', 'match' => 'replenishments.*', 'label' => 'Dispatch & History', 'icon' => 'restock', 'active' => 'bg-pink-950'],

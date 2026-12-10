@@ -48,6 +48,44 @@ class ReplenisherMobileTest extends TestCase
             ->assertSee('VM-LATER')->assertDontSee('VM-TODAY');
     }
 
+    public function test_all_tab_shows_past_receipts_while_unassigned_plans_wait_for_dispatch(): void
+    {
+        $worker = User::factory()->create(['role' => 'replenisher']);
+        [$old] = $this->stop($worker, 'VM-PAST', now('Asia/Dhaka')->subWeek()->toDateString());
+        $old->update(['status' => 'completed', 'completed_by' => $worker->id,
+            'completed_at' => now()->subWeek()]);
+        [$waiting] = $this->stop($worker, 'VM-WAIT');
+        $waiting->update(['assigned_to' => null]);
+
+        $this->actingAs($worker)->get(route('field.stops', ['tab' => 'all']))->assertOk()
+            ->assertSee('VM-PAST')->assertDontSee('VM-WAIT')
+            ->assertSee('awaiting dispatch assignment');
+        $this->get(route('field.stops', ['tab' => 'completed']))->assertOk()->assertSee('VM-PAST');
+        $this->get(route('field.stops', ['tab' => 'today']))->assertOk()->assertDontSee('VM-PAST');
+    }
+
+    public function test_operator_cannot_submit_workers_checklist_and_today_shows_completed_receipt(): void
+    {
+        $worker = User::factory()->create(['role' => 'replenisher']);
+        $operator = User::factory()->create(['role' => 'operator']);
+        [$task, $item] = $this->stop($worker, 'VM-HANDOFF', now('Asia/Dhaka')->toDateString());
+        $lines = [$item->id => ['quantity' => 3, 'checked' => 1]];
+
+        $this->actingAs($operator)->get(route('replenishments.show', $task))->assertOk()
+            ->assertDontSee('Complete stop and update stock');
+        $this->post(route('replenishments.progress', $task), ['items' => $lines])->assertForbidden();
+        $this->post(route('replenishments.complete', $task), [
+            'items' => $lines, 'duration_minutes' => 5,
+        ])->assertForbidden();
+        $this->actingAs($worker)->get(route('field.stops', ['tab' => 'today']))
+            ->assertOk()->assertSee($task->reference)->assertSee('Open checklist');
+        $this->post(route('replenishments.complete', $task), [
+            'items' => $lines, 'duration_minutes' => 5,
+        ])->assertRedirect();
+        $this->get(route('field.stops', ['tab' => 'today']))
+            ->assertOk()->assertSee($task->reference)->assertSee('View receipt');
+    }
+
     public function test_draft_checklist_persists_without_posting_stock_then_completes_once(): void
     {
         $worker = User::factory()->create(['role' => 'replenisher']);
@@ -154,7 +192,9 @@ class ReplenisherMobileTest extends TestCase
         $this->actingAs($other)->post(route('replenishments.progress', $task), ['items' => $lines])->assertForbidden();
         $this->postJson(route('replenishments.travel-time', $task), ['latitude' => 23.78, 'longitude' => 90.41])->assertForbidden();
         $this->actingAs($worker)->post(route('replenishments.progress', $task), ['items' => $lines])->assertRedirect();
-        $this->actingAs($manager)->post(route('replenishments.assign', $task), ['assigned_to' => $other->id])->assertRedirect();
+        $this->actingAs($manager)->post(route('replenishments.assign', $task), ['assigned_to' => $other->id])->assertSessionHasErrors('reset_progress');
+        $this->assertNotNull($item->fresh()->checked_at);
+        $this->actingAs($manager)->post(route('replenishments.assign', $task), ['assigned_to' => $other->id, 'reset_progress' => 1])->assertRedirect();
         $this->assertNull($item->fresh()->checked_at);
         $this->assertNull($item->fresh()->actual_quantity_added);
     }

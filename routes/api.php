@@ -3,10 +3,18 @@
 use App\Http\Controllers\ApiProductController;
 use App\Http\Controllers\ApiTransactionController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ApiMachineStockController;
+use App\Http\Middleware\MachineTokenMiddleware;
 use Illuminate\Support\Facades\Route;
 
 // Public routes
 Route::post('/login', [AuthController::class, 'login']);
+
+// Device credentials are separate from human Sanctum tokens and identify one machine.
+Route::prefix('v1/machine')->middleware(MachineTokenMiddleware::class)->group(function () {
+    Route::post('/stock-reports', [ApiMachineStockController::class, 'store']);
+    Route::post('/heartbeat', [ApiMachineStockController::class, 'heartbeat']);
+});
 
 Route::middleware('auth:sanctum')->group(function () {
     // Auth routes

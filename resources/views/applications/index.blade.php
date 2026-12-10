@@ -26,6 +26,7 @@
             <div class="flex items-start justify-between gap-3"><span class="text-xs font-black text-brand-lime">{{ $application->reference }}</span><span class="rounded-full bg-ink-500 px-2 py-1 text-[10px] font-bold uppercase text-white">{{ $application->label() }}</span></div>
             <h2 class="mt-4 text-lg font-black text-white">{{ $application->venue_name ?: 'Untitled draft' }}</h2>
             <p class="mt-1 text-sm text-zinc-400">{{ collect([$application->area, $application->city])->filter()->join(', ') ?: 'Location not entered yet' }}</p>
+            @if($application->status === 'draft')<p class="mt-3 text-xs font-bold text-amber-300">Not sent to Vendigo · Open to submit</p>@endif
             <p class="mt-5 text-xs text-zinc-500">Updated {{ $application->updated_at->diffForHumans() }}</p>
         </a>
     @empty

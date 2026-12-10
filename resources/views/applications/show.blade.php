@@ -5,6 +5,9 @@
 <x-v.page-header eyebrow="Placement request" :title="$application->venue_name ?: 'Untitled draft'" :subtitle="$application->reference.' · '.$application->label()">
     <x-slot:actions><a class="btn btn-dark" href="{{ route('applications.index') }}">My applications</a>@if($application->status === 'draft')<a class="btn btn-lime" href="{{ route('applications.edit', $application) }}">Edit draft</a>@endif</x-slot:actions>
 </x-v.page-header>
+@if($application->status === 'draft')
+    <div class="panel mb-5 flex flex-wrap items-center justify-between gap-4 border border-amber-500 p-4 sm:p-5" role="status"><div><strong class="text-amber-300">Draft — not sent to Vendigo</strong><p class="mt-1 text-sm text-zinc-300">Admins cannot review this request until you submit it.</p></div><form method="POST" action="{{ route('applications.submit', $application) }}">@csrf<button class="btn btn-lime">Submit application</button></form></div>
+@endif
 <div class="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(17rem,1fr)]">
     <section class="panel p-5 sm:p-6">
         <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-lg font-black text-white">Site details</h2><span class="rounded-full bg-ink-500 px-3 py-1 text-xs font-bold uppercase text-brand-lime">{{ $application->label() }}</span></div>
@@ -21,7 +24,6 @@
             @if($application->placement_notes)<div class="sm:col-span-2"><dt class="text-zinc-500">Placement notes</dt><dd class="whitespace-pre-line text-white">{{ $application->placement_notes }}</dd></div>@endif
         </dl>
         @if($application->image_url)<img src="{{ $application->image_url }}" alt="Proposed site" class="mt-6 max-h-80 w-full rounded-xl object-cover">@endif
-        @if($application->status === 'draft')<div class="mt-7 flex flex-wrap gap-3 border-t border-ink-500 pt-5"><form method="POST" action="{{ route('applications.submit', $application) }}">@csrf<button class="btn btn-lime">Submit application</button></form></div>@endif
         @if(in_array($application->status, ['draft','submitted','under_review','site_visit_scheduled','approved'], true))<form method="POST" action="{{ route('applications.withdraw', $application) }}" class="mt-4">@csrf<button class="text-sm text-red-400 underline" onclick="return confirm('Withdraw this application?')">Withdraw request</button></form>@endif
     </section>
     <aside class="min-w-0"><div class="panel p-5"><h2 class="text-sm font-black text-white">Progress</h2><ol class="mt-4 space-y-4">@foreach($application->events->sortByDesc('created_at') as $event)<li class="border-l-2 border-brand-lime pl-4"><p class="text-sm text-white">{{ $event->public_message }}</p><p class="mt-1 text-xs text-zinc-500">{{ $event->created_at->timezone('Asia/Dhaka')->format('j M Y, g:i A') }} BD time</p></li>@endforeach</ol></div>

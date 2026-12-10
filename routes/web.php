@@ -9,6 +9,8 @@ use App\Http\Controllers\VendingMachineController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PlacementApplicationController;
 use App\Http\Controllers\PlacementReviewController;
+use App\Http\Controllers\MachineStockController;
+use App\Http\Controllers\MachineCredentialController;
 use App\Http\Middleware\RoleMiddleware;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Auth;
@@ -47,6 +49,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware(RoleMiddleware::class . ':admin,operator,replenisher')->group(function () {
         Route::get('/machines', [VendingMachineController::class, 'index'])->name('machines.index');
         Route::get('/machines/{machine}', [VendingMachineController::class, 'show'])->whereNumber('machine')->name('machines.show');
+        Route::get('/machines/{machine}/stock/history', [MachineStockController::class, 'history'])->name('machines.stock.history');
     });
     Route::get('/my-stops', [DashboardController::class, 'stops'])
         ->middleware(RoleMiddleware::class . ':replenisher')->name('field.stops');
@@ -60,13 +63,21 @@ Route::middleware('auth')->group(function () {
         Route::get('/low-stock-alerts', [LowStockAlertController::class, 'index'])->name('low-stock.index');
         Route::post('/low-stock-alerts/{alert}/acknowledge', [LowStockAlertController::class, 'acknowledge'])->name('low-stock.acknowledge');
         Route::get('/low-stock-alerts/thresholds', [LowStockAlertController::class, 'thresholds'])->name('low-stock.thresholds');
-        Route::put('/low-stock-alerts/thresholds', [LowStockAlertController::class, 'updateThresholds'])->name('low-stock.thresholds.update');
+        Route::get('/low-stock-alerts/{alert}', [LowStockAlertController::class, 'show'])->name('low-stock.show');
         Route::post('/replenishments/generate', [ReplenishmentController::class, 'generate'])->name('replenishments.generate');
         Route::post('/replenishments/{replenishment}/assign', [ReplenishmentController::class, 'assign'])->name('replenishments.assign');
+        Route::get('/replenishments/{replenishment}/plan', [ReplenishmentController::class, 'editPlan'])->name('replenishments.plan.edit');
+        Route::patch('/replenishments/{replenishment}/plan', [ReplenishmentController::class, 'updatePlan'])->name('replenishments.plan.update');
+        Route::post('/replenishments/{replenishment}/cancel', [ReplenishmentController::class, 'cancel'])->name('replenishments.cancel');
+        Route::post('/replenishments/{replenishment}/retry', [ReplenishmentController::class, 'retry'])->name('replenishments.retry');
         Route::get('/machines/create', [VendingMachineController::class, 'create'])->name('machines.create');
         Route::post('/machines', [VendingMachineController::class, 'store'])->name('machines.store');
+        Route::get('/machines/{machine}/edit', [VendingMachineController::class, 'edit'])->name('machines.edit');
+        Route::patch('/machines/{machine}', [VendingMachineController::class, 'update'])->name('machines.update');
         Route::patch('/machines/{machine}/location', [VendingMachineController::class, 'updateLocation'])->name('machines.location.update');
         Route::patch('/machines/{machine}/image', [VendingMachineController::class, 'updateImage'])->name('machines.image.update');
+        Route::get('/machines/{machine}/stock/edit', [MachineStockController::class, 'edit'])->name('machines.stock.edit');
+        Route::post('/machines/{machine}/stock', [MachineStockController::class, 'update'])->name('machines.stock.update');
         Route::get('/replenishments', [ReplenishmentController::class, 'index'])->name('replenishments.index');
         Route::get('/replenishments/export', [ReplenishmentController::class, 'export'])->name('replenishments.export');
         Route::get('/products', [ProductController::class, 'index'])->name('products.index');
@@ -87,6 +98,16 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/machines/{machine}/activate', [VendingMachineController::class, 'activate'])
         ->middleware(RoleMiddleware::class . ':admin')->name('machines.activate');
+    Route::post('/machines/{machine}/deactivate', [VendingMachineController::class, 'deactivate'])
+        ->middleware(RoleMiddleware::class . ':admin')->name('machines.deactivate');
+    Route::post('/machines/{machine}/reactivate', [VendingMachineController::class, 'reactivate'])
+        ->middleware(RoleMiddleware::class . ':admin')->name('machines.reactivate');
+    Route::middleware(RoleMiddleware::class . ':admin')->group(function () {
+        Route::put('/low-stock-alerts/thresholds', [LowStockAlertController::class, 'updateThresholds'])->name('low-stock.thresholds.update');
+        Route::get('/machines/{machine}/credentials', [MachineCredentialController::class, 'index'])->name('machines.credentials.index');
+        Route::post('/machines/{machine}/credentials', [MachineCredentialController::class, 'store'])->name('machines.credentials.store');
+        Route::post('/machines/{machine}/credentials/{credential}/revoke', [MachineCredentialController::class, 'revoke'])->name('machines.credentials.revoke');
+    });
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

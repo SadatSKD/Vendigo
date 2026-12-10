@@ -112,7 +112,7 @@ Vendigo Monu, the floating help chatbot, needs a [Google AI Studio API key](http
 
 Public registration creates a site-host account that can request a Vendigo-operated machine. Existing `user` accounts can also apply without changing roles or losing their existing pages. Any signed-in applicant can save a draft and submit it after completing the required site details. Email verification remains available but is not required for submission while this academic build uses `MAIL_MAILER=log`; verification links are written to `storage/logs/laravel.log` instead of reaching an inbox. For real delivery, configure a mail transport. New site photos also use Cloudinary. See [the placement feature specification](docs/machine-placement-application.md).
 
-The replenisher stop page can open Google Maps navigation without configuration. Its optional **Check travel time** button calls Google's Compute Routes API through Laravel. The machine detail page also shows a map preview beside the machine information. For a classroom prototype, obtain a [Maps Demo Key](https://developers.google.com/maps/demo-key) and set `GOOGLE_MAPS_DEMO_KEY=` in `.env`. The Routes request keeps this key on the server; the interactive map loads the key in the browser, where users can see it. For a public deployment, set a separate website-restricted `GOOGLE_MAPS_BROWSER_KEY=` and use appropriately restricted server credentials. Demo keys have daily limits and are for testing only; if the limit is reached, the Google Maps **Navigate** link still works. On phones, browser location permission may require HTTPS; the worker can type a starting address instead.
+The replenisher stop page can open Google Maps navigation without configuration. Its optional **Check travel time** button calls Google's Compute Routes API through Laravel. Machine create, edit, and detail pages also show a clickable map picker beside the location fields. For a classroom prototype, obtain a [Maps Demo Key](https://developers.google.com/maps/demo-key) and set `GOOGLE_MAPS_DEMO_KEY=` in `.env`. The Routes request keeps this key on the server; the interactive map loads the key in the browser, where users can see it. For a public deployment, set a separate website-restricted `GOOGLE_MAPS_BROWSER_KEY=` and use appropriately restricted server credentials. Demo keys have daily limits and are for testing only; if the limit is reached, written addresses and Google Maps **Navigate** still work. On phones, browser location permission may require HTTPS; the worker can type a starting address instead.
 
 If you edit `.env` after Laravel has cached configuration, run `php artisan config:clear` and restart the Laravel server and queue worker.
 
@@ -173,7 +173,12 @@ npm run dev
 php artisan queue:work --tries=1
 ```
 
-Open **http://127.0.0.1:8000** and sign in. The Laravel and Vite windows must stay open while you use the live development build. The queue worker should stay open when testing features that dispatch jobs. Press `Ctrl+C` in each window to stop it.
+```powershell
+# Window 4: repair low-stock alerts and replenishment plans every five minutes
+php artisan schedule:work
+```
+
+Open **http://127.0.0.1:8000** and sign in. The Laravel and Vite windows must stay open while you use the live development build. The queue worker should stay open when testing features that dispatch jobs. Stock and threshold writes reconcile alerts and create restock plans immediately; the scheduler repairs missed or imported changes. You can run `php artisan alerts:reconcile` and `php artisan replenishments:plan` once instead of keeping Window 4 open during a short classroom demo. Press `Ctrl+C` in each window to stop it.
 
 ### Option B: build assets once (two PowerShell windows)
 
@@ -183,7 +188,7 @@ Run `npm run build` in the project directory, then keep the Laravel server and q
 npm run build
 ```
 
-The repository also defines `composer run dev`, which starts Laravel, the queue listener, and Vite together. It assumes `php`, `npm`, and Composer are all available on `PATH`. The separate windows above make the individual services easier to diagnose.
+The repository also defines `composer run dev`, which starts Laravel, the queue listener, and Vite together. It does not start the alert scheduler. It assumes `php`, `npm`, and Composer are all available on `PATH`. The separate windows above make the individual services easier to diagnose.
 
 ## 7. Check that it works
 
@@ -191,6 +196,7 @@ The repository also defines `composer run dev`, which starts Laravel, the queue 
 - Visit `/dashboard` for the role's home screen and `/fleet-status` for machine status. The seeded fleet contains 20 machines with varied stock and reporting states.
 - Run `php artisan migrate:status` to confirm the schema is current.
 - Run `php artisan test` for the PHP test suite and `npm run build` to check the frontend build.
+- As an admin or operator, open a machine and choose **Update stock** to record a counted balance; **Stock history** shows each accepted entry. An admin can issue a machine-only token from **Machine API**. The local PowerShell report simulator and API contract are in [`docs/stock-entry.md`](docs/stock-entry.md). Copy the token once and keep it outside the repository.
 - If Cloudinary is configured, upload a small JPG, PNG, or WebP image through a product, machine, or profile form. These forms currently allow files up to 5 MB.
 
 ## 8. Starting the project on later days

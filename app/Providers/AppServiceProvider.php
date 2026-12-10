@@ -33,11 +33,14 @@ class AppServiceProvider extends ServiceProvider
 
         // Open low-stock alert count for the sidebar badge and the top bar bell.
         View::composer('layouts.app', function ($view) {
+            $placementStages = auth()->user()?->role === 'operator'
+                ? MachinePlacementApplication::ASSESSMENT_STATUSES
+                : MachinePlacementApplication::OPEN_STATUSES;
             $view->with('openAlertCount', Schema::hasTable('low_stock_alerts')
                 ? LowStockAlert::where('status', 'active')->count()
                 : 0);
             $view->with('openPlacementCount', Schema::hasTable('machine_placement_applications')
-                ? MachinePlacementApplication::whereIn('status', ['submitted', 'under_review', 'site_visit_scheduled', 'approved', 'installation_scheduled'])->count()
+                ? MachinePlacementApplication::whereIn('status', $placementStages)->count()
                 : 0);
         });
     }

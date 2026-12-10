@@ -39,6 +39,19 @@
     </section>
 
     <section>
+        <x-v.section title="Item stock alerts" subtitle="New alerts first, then acknowledged items">
+            <x-slot:actions><a class="text-link" href="{{ route('low-stock.index') }}">All alerts →</a></x-slot:actions>
+        </x-v.section>
+        <div class="panel mb-5 divide-y divide-ink-500">
+            @forelse($itemAlerts as $alert)
+                <a class="flex items-center justify-between gap-3 p-4 hover:bg-ink-500" href="{{ route('low-stock.index', ['machine' => $alert->vending_machine_id]) }}">
+                    <span class="min-w-0"><strong class="block truncate text-sm text-white">{{ $alert->machine->code }} · {{ $alert->product->name }}</strong><small class="block text-zinc-400">{{ $alert->current_quantity ?? $alert->quantity_at_trigger }} remaining / threshold {{ $alert->current_threshold ?? $alert->threshold_at_trigger }} · {{ $alert->triggered_at?->diffForHumans() }}</small></span>
+                    <x-v.pill :tone="$alert->status === 'acknowledged' ? 'info' : ($alert->severity === 'out_of_stock' ? 'danger' : 'warning')">{{ $alert->status === 'acknowledged' ? 'Seen' : ($alert->severity === 'out_of_stock' ? 'Empty' : 'Low') }}</x-v.pill>
+                </a>
+            @empty
+                <p class="p-5 text-sm text-zinc-400">No new item stock alerts need attention.</p>
+            @endforelse
+        </div>
         <x-v.section title="Unassigned stops" subtitle="Pending restocks awaiting a field worker">
             <x-slot:actions><a class="text-link" href="{{ route('replenishments.index', ['status' => 'pending']) }}">Dispatch board →</a></x-slot:actions>
         </x-v.section>

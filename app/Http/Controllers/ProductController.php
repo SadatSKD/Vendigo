@@ -111,6 +111,11 @@ class ProductController extends Controller
     public function destroy($id, CloudinaryImageService $images)
     {
         $product = Product::findOrFail($id);
+        // A global catalog delete would cascade through machine stock and erase alert incidents.
+        if (\App\Models\MachineProductStock::where('product_id', $product->id)->exists()
+            || \App\Models\LowStockAlert::where('product_id', $product->id)->exists()) {
+            return back()->withErrors(['product' => 'This product has machine stock or alert history, so its catalog record must be kept.']);
+        }
         $publicId = $product->image_public_id;
         $product->delete();
         $images->deleteQuietly($publicId);

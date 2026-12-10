@@ -9,8 +9,17 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class VendingMachine extends Model
 {
-    protected $fillable = ['code', 'name', 'location', 'latitude', 'longitude', 'model', 'contact_person', 'threshold', 'last_reported_at', 'is_active'];
-    protected $casts = ['last_reported_at' => 'datetime', 'is_active' => 'boolean', 'latitude' => 'decimal:7', 'longitude' => 'decimal:7'];
+    protected $fillable = ['code', 'name', 'location', 'latitude', 'longitude', 'model', 'contact_person', 'threshold', 'last_reported_at', 'last_stock_reported_at', 'is_active', 'deactivated_at', 'deactivated_by', 'deactivation_reason'];
+    protected $casts = ['last_reported_at' => 'datetime', 'last_stock_reported_at' => 'datetime', 'deactivated_at' => 'datetime', 'is_active' => 'boolean', 'latitude' => 'decimal:7', 'longitude' => 'decimal:7'];
+
+    public function lifecycleLabel(): string
+    {
+        if ($this->is_active) return 'Active';
+        if ($this->deactivated_at) return 'Deactivated';
+        return $this->placementApplication()->exists() ? 'Awaiting activation' : 'Inactive - needs review';
+    }
+
+    public function lifecycleEvents(): HasMany { return $this->hasMany(MachineLifecycleEvent::class); }
 
     /** Open a real directions request. Google Maps selects the worker's current origin. */
     public function directionsUrl(): string

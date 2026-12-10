@@ -86,6 +86,58 @@ class ChatbotTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_role_questions_get_short_approved_answers_without_gemini(): void
+    {
+        config()->set('assistant.api_key', 'server-test-key');
+        Http::fake();
+
+        $english = $this->postJson(route('assistant.message'), [
+            'message' => 'What does an admin do?',
+        ])->assertOk()->assertJsonCount(0, 'links')->json('answer');
+        $this->assertStringContainsString('decides placement requests', $english);
+
+        $banglish = $this->postJson(route('assistant.message'), [
+            'message' => 'Organizer er kaj ki?',
+        ])->assertOk()->json('answer');
+        $this->assertStringContainsString('অর্গানাইজার বলতে অপারেটরকে', $banglish);
+        $this->assertStringContainsString('চূড়ান্ত অনুমোদন অ্যাডমিন দেন', $banglish);
+
+        $bangla = $this->postJson(route('assistant.message'), [
+            'message' => 'রিপ্লেনিশারের কাজ কী?',
+        ])->assertOk()->json('answer');
+        $this->assertStringContainsString('প্রকৃত স্টক', $bangla);
+
+        $normalUser = $this->postJson(route('assistant.message'), [
+            'message' => 'What can a normal user do?',
+        ])->assertOk()->json('answer');
+        $this->assertStringContainsString('track their own application', $normalUser);
+
+        $allRoles = $this->postJson(route('assistant.message'), [
+            'message' => 'What is the work of admin, organizer, replenisher and normal user?',
+        ])->assertOk()->json('answer');
+        $this->assertStringContainsString('Admin oversees', $allRoles);
+        $this->assertStringContainsString('Operator handles', $allRoles);
+        $this->assertStringContainsString('Replenisher follows', $allRoles);
+        $this->assertStringContainsString('A normal user can', $allRoles);
+
+        $worker = User::factory()->create(['role' => 'replenisher']);
+        $this->actingAs($worker)->postJson(route('assistant.message'), [
+            'message' => 'What does a replenisher do?',
+        ])->assertOk()->assertJsonPath('links.0.url', route('field.stops'));
+        Http::assertNothingSent();
+    }
+
+    public function test_role_faq_does_not_intercept_application_navigation_questions(): void
+    {
+        $this->fakeAnswer('Open Request a machine and submit the site details.', ['request_machine']);
+        $user = User::factory()->create(['role' => 'user']);
+
+        $this->actingAs($user)->postJson(route('assistant.message'), [
+            'message' => 'How do normal users submit a request?',
+        ])->assertOk()->assertJsonPath('links.0.url', route('applications.create'));
+        Http::assertSentCount(1);
+    }
+
     public function test_banglish_uses_bangla_script_in_fallback_and_gemini_prompt(): void
     {
         config()->set('assistant.api_key', null);

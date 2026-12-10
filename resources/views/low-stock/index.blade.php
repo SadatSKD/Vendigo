@@ -47,18 +47,19 @@
 
 <div class="panel">
     <table class="rtable">
-        <thead><tr><th>Machine</th><th>Item</th><th>Quantity / threshold</th><th>Severity</th><th>Triggered</th><th>Status</th>@if($manager)<th>Action</th>@endif</tr></thead>
+        <thead><tr><th>Machine</th><th>Item</th><th>Now / threshold</th><th>Severity</th><th>Triggered</th><th>Status</th>@if($manager)<th>Action</th>@endif</tr></thead>
         <tbody>
         @forelse($alerts as $alert)
             <tr>
                 <td data-label="Machine"><span class="text-right md:text-left"><strong class="block font-black text-white">{{ $alert->machine->code }}</strong><small class="block text-[10px] text-zinc-500">{{ $alert->machine->name }}</small></span></td>
                 <td data-label="Item"><span class="flex items-center justify-end gap-2 text-right md:justify-start md:text-left">@if($alert->product->image_url)<img src="{{ $alert->product->image_url }}" alt="" class="h-10 w-10 rounded-lg bg-zinc-100 object-contain p-1" loading="lazy">@else<span class="flex h-10 w-10 items-center justify-center rounded-lg bg-ink-500"><x-v.icon name="products" class="h-5 w-5" /></span>@endif<span>{{ $alert->product->name }}</span></span></td>
-                <td data-label="Quantity / threshold"><span><strong class="text-white">{{ $alert->quantity_at_trigger }}</strong> / {{ $alert->threshold_at_trigger }}</span></td>
+                <td data-label="Now / threshold"><strong class="text-white">{{ $alert->current_quantity ?? $alert->quantity_at_trigger }}</strong> / {{ $alert->current_threshold ?? $alert->threshold_at_trigger }}<small class="block text-zinc-500">Opened at {{ $alert->quantity_at_trigger }} / {{ $alert->threshold_at_trigger }}</small></td>
                 <td data-label="Severity"><x-v.pill :tone="$alert->severity === 'out_of_stock' ? 'danger' : 'warning'">{{ $alert->severity === 'out_of_stock' ? 'Out of stock' : 'Low' }}</x-v.pill></td>
-                <td data-label="Triggered">{{ $alert->triggered_at->format('M d, H:i') }}</td>
-                <td data-label="Status"><x-v.pill :tone="$alert->status === 'resolved' ? 'good' : ($alert->status === 'acknowledged' ? 'info' : 'warning')">{{ $alert->status }}</x-v.pill></td>
+                <td data-label="Triggered">{{ $alert->triggered_at->timezone('Asia/Dhaka')->format('j M, g:i A') }}<small class="block text-zinc-500">Checked {{ $alert->last_checked_at?->timezone('Asia/Dhaka')->diffForHumans() ?? 'earlier' }}</small>@if($alert->machine->last_stock_reported_at && $alert->machine->last_stock_reported_at->lt(now()->subHours($offlineAfterHours)))<small class="block text-amber-300">Device stock report is old</small>@elseif(!$alert->machine->last_stock_reported_at)<small class="block text-zinc-500">No device stock report recorded</small>@endif</td>
+                <td data-label="Status"><x-v.pill :tone="$alert->status === 'resolved' ? 'good' : ($alert->status === 'acknowledged' ? 'info' : 'warning')">{{ $alert->status }}</x-v.pill>@if($alert->status === 'acknowledged')<small class="block text-zinc-500">{{ $alert->acknowledger?->name ?? 'Staff' }} · {{ $alert->acknowledged_at?->timezone('Asia/Dhaka')->diffForHumans() ?? 'earlier' }}</small>@endif @if($alert->status === 'resolved' && $alert->resolution_reason)<small class="block text-zinc-500">{{ str_replace('_', ' ', $alert->resolution_reason) }}</small>@endif</td>
                 @if($manager)
                     <td data-label="Action">
+                        <a class="text-link mr-2" href="{{ route('low-stock.show', $alert) }}">History</a>
                         @if($alert->status === 'active')
                             <form method="POST" action="{{ route('low-stock.acknowledge', $alert) }}">@csrf<button class="btn btn-sm btn-lime">Acknowledge</button></form>
                         @else

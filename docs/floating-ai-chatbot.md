@@ -30,6 +30,7 @@ Users may ask open-ended questions, but Vendigo-specific facts must come from ap
 - Mount one chatbot component in the authenticated layout, guest layout, and public landing page. Use a shared Blade component so its behavior and styling remain consistent after navigation.
 - Fixed launcher at the lower right. On a replenisher phone, position it above the existing bottom navigation. Avoid covering Save, Complete, login, and application buttons. Keep a readable icon and “Ask Vendigo” label or accessible name.
 - Open a compact panel on desktop and a near-full-width panel on small phones. Include title, close/minimize control, scrollable message history, suggestions, input, send button, loading state, retry state, and a short AI/privacy notice.
+- [x] Put a refresh icon immediately left of Close. **Start new chat** clears the per-tab conversation and draft, restores the greeting and suggestions, keeps the panel open, and discards any reply still in progress. It makes no API call.
 - Suggested first questions: “Request a machine”, “What does it cost?”, “Explain this page”, and role-specific shortcuts. These are optional prompts, not a replacement for free-text questions.
 - Render answer text safely. Render links as separate, clearly labeled buttons or anchors. Do not insert raw model HTML or use untrusted Markdown links.
 - Keyboard: focus moves into the chat when opened, Escape closes it, focus returns to the launcher, status updates are announced, and all controls are usable at 320 px width.
@@ -61,6 +62,10 @@ Failure isolation is required too: chatbot JavaScript loads independently, a Gem
 
 Maintain a small, versioned assistant catalog in `config/assistant.php` rather than letting Gemini invent URLs. Each live entry has a stable link ID, label, route name, allowed roles, and short factual description. Planned features stay in this document until they have a live route and permission test. The server builds links with Laravel `route()` only after checking the current visitor's role and `Route::has()`; it never accepts a model-supplied URL or arbitrary record ID.
 
+### Role help
+
+`config/assistant.php` also contains concise, approved descriptions of admin, operator, replenisher, normal/legacy user, and site host duties in English and Bangla. `app/Assistant/RoleFaq.php` answers direct role questions from these descriptions before calling Gemini. “Organizer” and “organiser” mean Vendigo's **operator** role; there is no separate organizer account. A new public registrant is a **site host**, while older accounts with the `user` role can also apply. English questions receive English; Bangla and Banglish questions receive Bangla script. If a role-specific page is suggested, the existing link catalog still checks the visitor's permissions. Update these descriptions when role permissions change.
+
 Initial link catalog to verify at implementation time:
 
 | Audience | Current safe destinations |
@@ -74,6 +79,8 @@ Initial link catalog to verify at implementation time:
 Never link to a particular application, machine, task, or user record without fetching it under the requester's authorization. A feature marked `planned` must have no navigation target. For page-specific help, pass only a short public page descriptor (route name, title, visible section labels) to the assistant, not private table rows or credentials.
 
 **Maintenance contract:** Every newly built feature or teammate merge must review its user-facing feature document and the assistant catalog in the same change. If the feature is ready to explain, change only the catalog/FAQ data and relevant link tests; leave the Gemini client, widget, and dashboard code alone. Review added/renamed routes, role middleware and policies, navigation labels, published pricing/business claims, and example questions. Add a test proving new links resolve for allowed roles and do not appear for disallowed roles. Remove stale entries when a screen moves. This keeps the chatbot aligned with the live project as modules are completed.
+
+The low-stock alert catalog now distinguishes admin threshold changes from operator read-only threshold access and acknowledgement. Both roles can open the alert history; replenisher and applicant roles receive no manager alert link.
 
 ## 5. Gemini integration design
 
@@ -105,6 +112,7 @@ The first release can use Laravel's HTTP client and Gemini's text generation RES
 - [x] Keep the model configurable; `gemini-flash-lite-latest` was verified with the supplied project key on the local installation. No key is stored in repository files.
 - [x] Add role and failure tests; verify live English and Bangla answers, Banglish fallback, and the public chat panel in Chrome.
 - [x] Make Banglish questions use Bangla script in the Gemini prompt and built-in answers; verify live Banglish and English replies.
+- [x] Add brief, permission-checked role help for admin, operator/organizer, replenisher, normal user, and site host. Direct role questions work without Gemini quota.
 - [ ] Run field checks for navigation persistence across login/logout and narrow phone screens on the target deployment.
 - [ ] For every future feature or teammate merge, review routes, role access, labels, approved facts, and link tests in `config/assistant.php` and this document. Change chatbot core code only if the integration contract changes.
 

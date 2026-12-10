@@ -3,7 +3,7 @@
 @section('breadcrumb', 'MY APPLICATIONS / FORM')
 @section('content')
 @php($mapKey = config('services.google_maps.browser_key'))
-<x-v.page-header eyebrow="Machine request" :title="$application ? 'Edit application draft' : 'Request a vending machine'" subtitle="Describe the site. You can save an incomplete draft and submit it after checking the details.">
+<x-v.page-header eyebrow="Machine request" :title="$application ? 'Edit application draft' : 'Request a vending machine'" subtitle="Submit request sends your site to Vendigo for review. Save draft keeps it private until you are ready.">
     <x-slot:actions><a class="btn btn-dark" href="{{ $application ? route('applications.show', $application) : route('applications.index') }}">Back</a></x-slot:actions>
 </x-v.page-header>
 <form method="POST" action="{{ $application ? route('applications.update', $application) : route('applications.store') }}" enctype="multipart/form-data" data-machine-location-form class="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(17rem,1fr)]">
@@ -31,7 +31,7 @@
         <fieldset class="mt-5"><legend class="field-label">Products visitors might like (optional)</legend><div class="mt-2 flex flex-wrap gap-3">@foreach(\App\Models\MachinePlacementApplication::PRODUCT_PREFERENCES as $product)<label class="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" name="preferred_products[]" value="{{ $product }}" @checked(in_array($product, old('preferred_products', $application?->preferred_products ?? []), true))>{{ ucfirst($product) }}</label>@endforeach</div></fieldset>
         <label class="field-label mt-6 block">Site photo (optional)<input class="field" type="file" name="image" accept="image/jpeg,image/png,image/webp"><span class="mt-1 block text-xs text-zinc-500">JPG, PNG, or WebP up to 5 MB. Stored in Cloudinary.</span></label>
         @if($application?->image_url)<div class="mt-3 flex items-center gap-3"><img src="{{ $application->image_url }}" alt="Current site" class="h-20 w-20 rounded-lg object-cover"><label class="text-sm text-zinc-300"><input type="checkbox" name="remove_image" value="1"> Remove current photo</label></div>@endif
-        <div class="mt-7 flex flex-wrap justify-end gap-3"><a class="btn btn-dark" href="{{ route('applications.index') }}">Cancel</a><button class="btn btn-lime">Save draft</button></div>
+        <div class="mt-7 border-t border-ink-500 pt-5"><p class="mb-3 text-xs text-zinc-400">Only a submitted request appears in Vendigo's admin review queue. All required site details must be filled to submit.</p><div class="flex flex-wrap justify-end gap-3"><a class="btn btn-dark" href="{{ route('applications.index') }}">Cancel</a><button class="btn btn-lime order-2" type="submit" name="intent" value="submit">Submit request</button><button class="btn btn-dark order-1" type="submit" name="intent" value="draft">Save draft</button></div></div>
     </div>
     <aside class="min-w-0"><div class="panel p-4"><h2 class="text-sm font-black text-white">Location preview</h2><p class="mt-1 text-xs text-zinc-400">An exact pin is optional. Vendigo will verify the entrance before installation.</p>
         @if($mapKey)

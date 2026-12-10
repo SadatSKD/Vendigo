@@ -5,6 +5,7 @@ const monu = document.getElementById('vendigo-monu');
 if (monu) {
     const panel = monu.querySelector('.monu-panel');
     const launcher = monu.querySelector('[data-monu-launcher]');
+    const refresh = monu.querySelector('[data-monu-refresh]');
     const close = monu.querySelector('[data-monu-close]');
     const messages = monu.querySelector('[data-monu-messages]');
     const suggestions = monu.querySelector('[data-monu-suggestions]');
@@ -15,6 +16,9 @@ if (monu) {
     const historyKey = 'vendigo_monu_chat';
     let chat = [];
     let busy = false;
+    let activeRequest = null;
+    let chatVersion = 0;
+    const greeting = { role: 'assistant', text: 'Hi! I am Vendigo Monu. Ask me about the app, a machine request, or where to find something.' };
 
     // A role or account switch must not show the previous person's chat.
     try {
@@ -66,7 +70,7 @@ if (monu) {
     };
 
     if (chat.length === 0) {
-        chat = [{ role: 'assistant', text: 'Hi! I am Vendigo Monu. Ask me about the app, a machine request, or where to find something.' }];
+        chat = [greeting];
     }
     chat.forEach(append);
     monu.classList.add('monu-ready');
@@ -84,6 +88,21 @@ if (monu) {
     };
 
     launcher.addEventListener('click', () => setOpen(panel.hidden));
+    refresh.addEventListener('click', () => {
+        // Discard the old exchange, including a reply that may still be loading.
+        chatVersion++;
+        activeRequest?.abort();
+        activeRequest = null;
+        busy = false;
+        send.disabled = false;
+        chat = [greeting];
+        messages.replaceChildren();
+        append(greeting);
+        suggestions.hidden = false;
+        input.value = '';
+        persist();
+        input.focus();
+    });
     close.addEventListener('click', () => setOpen(false));
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && !panel.hidden) setOpen(false);
@@ -92,6 +111,9 @@ if (monu) {
     const ask = async (question) => {
         const text = question.trim();
         if (busy || text.length < 2 || text.length > 1000) return;
+        const requestVersion = chatVersion;
+        const controller = new AbortController();
+        activeRequest = controller;
         busy = true;
         send.disabled = true;
         input.value = '';
@@ -109,6 +131,7 @@ if (monu) {
         try {
             const response = await fetch(monu.dataset.monuEndpoint, {
                 method: 'POST',
+                signal: controller.signal,
                 credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': monu.dataset.monuCsrf },
                 body: JSON.stringify({ message: text, history: previous, page: monu.dataset.monuPage }),
@@ -119,6 +142,7 @@ if (monu) {
                 throw new Error('Monu cannot answer right now. Please try again.');
             }
             const answer = await response.json();
+            if (requestVersion !== chatVersion) return;
             if (typeof answer.answer !== 'string') throw new Error('Monu could not read that answer. Please try again.');
             const assistantTurn = { role: 'assistant', text: answer.answer, links: answer.links || [] };
             chat.push(assistantTurn);
@@ -126,9 +150,12 @@ if (monu) {
             append(assistantTurn);
             persist();
         } catch (error) {
+            if (requestVersion !== chatVersion) return;
             waitingRow.remove();
             append({ role: 'assistant', text: error.message || 'Monu is unavailable. Please try again.' });
         } finally {
+            if (requestVersion !== chatVersion) return;
+            activeRequest = null;
             busy = false;
             send.disabled = false;
             input.focus();

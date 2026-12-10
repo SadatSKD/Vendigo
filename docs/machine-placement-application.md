@@ -1,6 +1,6 @@
 # Machine placement application
 
-**Status:** Core workflow implemented 9 December 2026; live email delivery, Cloudinary upload, and browser map behavior still need device checks.<br>
+**Status:** Core workflow implemented 9 December 2026. Submitted requests appear in the staff queue and now on the admin overview; live email delivery, Cloudinary upload, and browser map behavior still need device checks.<br>
 **Product decision:** A registered site host requests that Vendigo install and operate a machine at the host's location. The host does not register a machine they already own.
 
 ## 1. Purpose and boundaries
@@ -48,8 +48,8 @@ draft/submitted/under_review/site_visit_scheduled/approved -> withdrawn
 
 1. Public welcome page: **Request a vending machine** leads to registration/login, then the application form. Explain that submission is a request, not a promise of installation or price.
 2. Site-host home: primary **Start application** button; cards for the user's requests, each with reference, site, current status, last update, and **View details**. No Fleet Status navigation.
-3. Mobile-first application form: short sections for contact, site, expected demand, and photo. Permit Save draft and Submit. Put address first and an optional map preview/pin beside it on desktop and below it on mobile.
-4. Application detail: status timeline, submitted information, public staff updates, and Withdraw where allowed. Show an actionable empty state when there are no applications.
+3. Mobile-first application form: short sections for contact, site, expected demand, and photo. **Save draft** keeps an incomplete request private; **Submit request** validates the required fields and sends a new or edited request directly to the admin queue in one step. Put address first and an optional map preview/pin beside it on desktop and below it on mobile.
+4. Application detail: status timeline, submitted information, public staff updates, and Withdraw where allowed. A draft has a prominent **Draft — not sent to Vendigo** message and **Submit application** action. The list also identifies drafts as unsent. Show an actionable empty state when there are no applications.
 
 ### Form fields
 
@@ -65,10 +65,18 @@ The [Canteen new-customer form](https://www.canteen.com/get-started/new-customer
 
 ## 5. Staff experience
 
-- **Placement Requests** appears in admin/operator navigation with an open-request count. Search by reference, venue, applicant, or address; filter by status, city, and submitted-date range. Filters remain in the URL and have a reset action.
+- Admin navigation shows **Placement Requests** with a badge for all open stages (`submitted`, `under_review`, `site_visit_scheduled`, `approved`, `installation_scheduled`). The admin queue opens with all non-draft requests and highlights decisions and installation planning.
+- Operator navigation shows **Site Assessments** with a badge only for assessment stages (`submitted`, `under_review`, `site_visit_scheduled`). Its default queue and counters show sites still needing assessment. **All stages** lets an operator inspect later outcomes without presenting them as unfinished field work. On those detail pages, approval and installation remain admin-only and the operator sees a read-only handoff message.
+- Both queues search by reference, venue, applicant, or address; filter by status, city, and submitted-date range. Filters remain in the URL and have a reset action. The shared records and URL do not grant shared decision permissions; the policy and controller enforce them server-side.
+- [x] The admin **Owner Overview** shows a **Pending machine requests** count and the five oldest submitted sites, each linked to its review page. The section links to the queue filtered to `submitted`. Drafts remain private to the applicant. After review starts, a request leaves this pending list but remains in the open-request count and staff queue. An empty state is shown when none await review.
+
 - Queue rows show reference, venue/area, applicant, status, submission age, and next action. Default order: oldest actionable request first, with newly submitted requests prominent.
 - Detail page: site and applicant information plus photo on the left; map, public timeline, staff-only notes, and role-appropriate actions on the right. On phones, stack these sections in reading order.
 - Admin decision requires an explicit confirmation and reason for rejection. Installation action links to the existing machine creation flow and prevents a second machine from being linked to the same application.
+
+The submission-to-dashboard feature test covers the draft, submitted, and review-started states. Direct-submit tests cover new and edited drafts, validation, and admin notification. The role-specific queue test verifies that an installation-stage request leaves the operator's default assessment queue but remains visible in their explicit All stages view and in the admin queue. The placement feature tests pass with 13 tests and 136 assertions on 9 December 2026. PHP 8.5 reports the existing PDO deprecation notices.
+
+The direct-submit form now uses an explicit `intent` value (`draft` or `submit`). The controller validates complete site details before a submission, records the workflow event and submission time in the same database transaction as the saved form, and notifies admins after commit. The existing detail-page Submit action still works for older drafts. A draft is never silently sent on behalf of its owner.
 
 ## 6. Data model
 

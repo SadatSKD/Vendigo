@@ -78,12 +78,13 @@ class DemoFleetSeeder extends Seeder
                         default => $random->getInt(10, $capacity),
                     };
 
-                    MachineProductStock::create([
+                    $stock = MachineProductStock::create([
                         'vending_machine_id' => $machine->id,
                         'product_id' => $product->id,
                         'quantity' => $quantity,
                         'capacity' => $capacity,
                     ]);
+                    app(\App\Services\MachineStockService::class)->recordInitial($stock);
                 }
             }
         });

@@ -11,8 +11,13 @@
     <section id="vendigo-monu-panel" class="monu-panel" role="dialog" aria-label="Chat with Vendigo Monu" aria-modal="false" hidden>
         <header class="monu-header">
             <img src="{{ asset('images/vendigo-monu.png') }}" alt="" width="42" height="42">
-            <div><strong>Vendigo Monu</strong><small>Here to help you find your way</small></div>
-            <button type="button" class="monu-close" data-monu-close aria-label="Close chat">×</button>
+            <div class="monu-header-copy"><strong>Vendigo Monu</strong><small>Here to help you find your way</small></div>
+            <div class="monu-header-actions">
+                <button type="button" class="monu-refresh" data-monu-refresh aria-label="Start new chat" title="Start new chat">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 1-2.3-5.7"/><path d="M20 4v6h-6"/></svg>
+                </button>
+                <button type="button" class="monu-close" data-monu-close aria-label="Close chat">×</button>
+            </div>
         </header>
         <div class="monu-messages" data-monu-messages aria-live="polite" aria-relevant="additions"></div>
         <div class="monu-suggestions" data-monu-suggestions>

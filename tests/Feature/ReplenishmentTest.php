@@ -55,10 +55,15 @@ class ReplenishmentTest extends TestCase
         $task = Replenishment::first();
         $field = User::factory()->create(['role' => 'replenisher']);
 
+        $this->actingAs($field)->get(route('field.stops', ['tab' => 'all']))
+            ->assertOk()->assertDontSee($task->reference);
+
         $this->actingAs($admin)->post(route('replenishments.assign', $task), ['assigned_to' => $admin->id])->assertSessionHasErrors('assigned_to');
         $this->actingAs($admin)->post(route('replenishments.assign', $task), ['assigned_to' => $field->id])->assertRedirect();
 
         $this->assertSame($field->id, $task->fresh()->assigned_to);
+        $this->actingAs($field)->get(route('field.stops', ['tab' => 'all']))
+            ->assertOk()->assertSee($task->reference);
     }
 
     public function test_assigned_replenisher_records_actual_quantities_and_stock_updates(): void
@@ -82,6 +87,10 @@ class ReplenishmentTest extends TestCase
         $this->assertSame(10, $item->fresh()->quantity_added);        // actual, not suggested
         $this->assertSame(12, $item->fresh()->quantity_after);
         $this->assertSame('resolved', LowStockAlert::first()->status); // 12 > default threshold 5
+        $this->assertDatabaseHas('machine_stock_entries', [
+            'replenishment_id' => $task->id, 'source' => 'replenishment',
+            'quantity_before' => 2, 'quantity_after' => 12, 'delta' => 10,
+        ]);
     }
 
     public function test_quantity_over_slot_capacity_is_rejected_without_changing_stock(): void
@@ -91,8 +100,10 @@ class ReplenishmentTest extends TestCase
         $this->actingAs($admin)->post(route('replenishments.generate'));
         $task = Replenishment::first();
         $item = $task->items()->first();
+        $worker = User::factory()->create(['role' => 'replenisher']);
+        $task->update(['assigned_to' => $worker->id]);
 
-        $this->actingAs($admin)->post(route('replenishments.complete', $task), ['items' => [$item->id => 500], 'duration_minutes' => 5])
+        $this->actingAs($worker)->post(route('replenishments.complete', $task), ['items' => [$item->id => 500], 'duration_minutes' => 5])
             ->assertSessionHasErrors('items.'.$item->id);
 
         $this->assertSame(2, $stock->fresh()->quantity);
@@ -115,6 +126,7 @@ class ReplenishmentTest extends TestCase
         $this->actingAs($other)->post(route('replenishments.complete', $task), $payload)->assertForbidden();
         $this->actingAs($mine)->post(route('replenishments.complete', $task), $payload)->assertRedirect();
         $this->actingAs($mine)->post(route('replenishments.complete', $task), $payload)->assertStatus(422);
+        $this->assertSame(1, \App\Models\MachineStockEntry::where('replenishment_id', $task->id)->count());
     }
 
     public function test_history_stats_count_only_completed_units(): void

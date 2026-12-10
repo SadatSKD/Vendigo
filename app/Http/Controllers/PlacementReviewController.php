@@ -16,14 +16,19 @@ class PlacementReviewController extends Controller
 {
     public function index(Request $request): View
     {
+        $isOperator = $request->user()->role === 'operator';
         $search = is_string($request->query('q')) ? mb_substr(trim($request->query('q')), 0, 120) : '';
-        $status = in_array($request->query('status'), MachinePlacementApplication::STATUSES, true) ? $request->query('status') : '';
+        // The operator lands on actionable assessments; "all" exposes outcomes when needed.
+        $allowedStatuses = [...array_diff(MachinePlacementApplication::STATUSES, ['draft']), 'all', 'needs_assessment'];
+        $status = in_array($request->query('status'), $allowedStatuses, true)
+            ? $request->query('status') : ($isOperator ? 'needs_assessment' : 'all');
         $city = is_string($request->query('city')) ? mb_substr(trim($request->query('city')), 0, 120) : '';
         $dates = $request->validate(['submitted_from' => ['nullable', 'date_format:Y-m-d'], 'submitted_to' => ['nullable', 'date_format:Y-m-d']]);
         $submittedFrom = $dates['submitted_from'] ?? '';
         $submittedTo = $dates['submitted_to'] ?? '';
         $applications = MachinePlacementApplication::with('applicant')->where('status', '!=', 'draft')
-            ->when($status, fn ($query) => $query->where('status', $status))
+            ->when($status === 'needs_assessment', fn ($query) => $query->whereIn('status', MachinePlacementApplication::ASSESSMENT_STATUSES))
+            ->when(in_array($status, MachinePlacementApplication::STATUSES, true), fn ($query) => $query->where('status', $status))
             ->when($city, fn ($query) => $query->where('city', 'like', '%'.$city.'%'))
             ->when($submittedFrom, fn ($query) => $query->whereDate('submitted_at', '>=', $submittedFrom))
             ->when($submittedTo, fn ($query) => $query->whereDate('submitted_at', '<=', $submittedTo))
@@ -32,10 +37,13 @@ class PlacementReviewController extends Controller
                     ->orWhere('address', 'like', '%'.$search.'%')->orWhereHas('applicant', fn ($users) => $users->where('name', 'like', '%'.$search.'%'));
             }))->orderByRaw("CASE WHEN status IN ('submitted','under_review','site_visit_scheduled','approved','installation_scheduled') THEN 0 ELSE 1 END")
             ->orderBy('submitted_at')->paginate(15)->withQueryString();
-        $openCount = MachinePlacementApplication::whereIn('status', ['submitted', 'under_review', 'site_visit_scheduled', 'approved', 'installation_scheduled'])->count();
+        $statusCounts = MachinePlacementApplication::where('status', '!=', 'draft')
+            ->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+        $openCount = collect(MachinePlacementApplication::OPEN_STATUSES)->sum(fn ($stage) => $statusCounts[$stage] ?? 0);
+        $assessmentCount = collect(MachinePlacementApplication::ASSESSMENT_STATUSES)->sum(fn ($stage) => $statusCounts[$stage] ?? 0);
         $notifications = $request->user()->notifications()->latest()->take(5)->get();
 
-        return view('placement.index', compact('applications', 'search', 'status', 'city', 'openCount', 'submittedFrom', 'submittedTo', 'notifications'));
+        return view('placement.index', compact('applications', 'search', 'status', 'city', 'openCount', 'assessmentCount', 'statusCounts', 'isOperator', 'submittedFrom', 'submittedTo', 'notifications'));
     }
 
     public function show(Request $request, MachinePlacementApplication $application): View

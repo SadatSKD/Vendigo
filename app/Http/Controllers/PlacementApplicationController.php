@@ -32,13 +32,15 @@ class PlacementApplicationController extends Controller
         return view('applications.form', ['application' => null]);
     }
 
-    public function store(PlacementApplicationRequest $request, CloudinaryImageService $images): RedirectResponse
+    public function store(PlacementApplicationRequest $request, CloudinaryImageService $images, PlacementTransitionService $transitions): RedirectResponse
     {
-        $data = collect($request->validated())->except(['image', 'remove_image'])->all();
+        $submitNow = $request->input('intent') === 'submit';
+        $data = collect($request->validated())->except(['image', 'remove_image', 'intent'])->all();
+        if ($submitNow) Validator::make($data, PlacementApplicationRequest::submissionRules())->validate();
         $image = null;
         try {
             if ($request->hasFile('image')) $image = $images->upload($request->file('image'), 'placement-applications');
-            $application = DB::transaction(function () use ($data, $image, $request) {
+            $application = DB::transaction(function () use ($data, $image, $request, $submitNow, $transitions) {
                 $application = MachinePlacementApplication::create($data + [
                     'reference' => 'PL-'.Str::upper((string) Str::ulid()),
                     'applicant_id' => $request->user()->id,
@@ -51,15 +53,22 @@ class PlacementApplicationController extends Controller
                     'to_status' => 'draft',
                     'public_message' => 'Application draft created.',
                 ]);
+                if ($submitNow) {
+                    $transitions->change($application, 'submitted', $request->user(),
+                        'Application submitted to Vendigo.', attributes: ['submitted_at' => now()]);
+                }
                 return $application;
             });
         } catch (Throwable $exception) {
             $images->deleteQuietly($image['public_id'] ?? null);
             report($exception);
-            return back()->withInput()->withErrors(['image' => 'The application could not be saved. Please try again.']);
+            return back()->withInput()->withErrors(['application' => 'The application could not be saved. Please try again.']);
         }
 
-        return redirect()->route('applications.show', $application)->with('success', 'Draft saved. Submit it when the site details are complete.');
+        if ($submitNow) $this->notifyAdmins($application);
+        return redirect()->route('applications.show', $application)->with('success', $submitNow
+            ? 'Application submitted. It is now in Vendigo’s review queue.'
+            : 'Draft saved. It has not been sent to Vendigo. Choose Submit application when ready.');
     }
 
     public function show(Request $request, MachinePlacementApplication $application): View
@@ -77,10 +86,12 @@ class PlacementApplicationController extends Controller
         return view('applications.form', compact('application'));
     }
 
-    public function update(PlacementApplicationRequest $request, MachinePlacementApplication $application, CloudinaryImageService $images): RedirectResponse
+    public function update(PlacementApplicationRequest $request, MachinePlacementApplication $application, CloudinaryImageService $images, PlacementTransitionService $transitions): RedirectResponse
     {
         abort_unless($request->user()->can('update', $application), 403);
-        $data = collect($request->validated())->except(['image', 'remove_image'])->all();
+        $submitNow = $request->input('intent') === 'submit';
+        $data = collect($request->validated())->except(['image', 'remove_image', 'intent'])->all();
+        if ($submitNow) Validator::make(array_merge($application->toArray(), $data), PlacementApplicationRequest::submissionRules())->validate();
         $oldPublicId = $application->image_public_id;
         $image = null;
         try {
@@ -92,10 +103,14 @@ class PlacementApplicationController extends Controller
         if ($image) $data += ['image_url' => $image['url'], 'image_public_id' => $image['public_id']];
         elseif ($request->boolean('remove_image')) $data += ['image_url' => null, 'image_public_id' => null];
         try {
-            DB::transaction(function () use ($application, $data) {
+            DB::transaction(function () use ($application, $data, $submitNow, $request, $transitions) {
                 $locked = MachinePlacementApplication::lockForUpdate()->findOrFail($application->id);
                 abort_unless($locked->status === 'draft', 409, 'This draft has already been submitted.');
                 $locked->update($data);
+                if ($submitNow) {
+                    $transitions->change($locked, 'submitted', $request->user(),
+                        'Application submitted to Vendigo.', attributes: ['submitted_at' => now()]);
+                }
             });
         } catch (Throwable $exception) {
             $images->deleteQuietly($image['public_id'] ?? null);
@@ -103,7 +118,10 @@ class PlacementApplicationController extends Controller
         }
         if ($image || $request->boolean('remove_image')) $images->deleteQuietly($oldPublicId);
 
-        return redirect()->route('applications.show', $application)->with('success', 'Draft updated.');
+        if ($submitNow) $this->notifyAdmins($application->fresh());
+        return redirect()->route('applications.show', $application)->with('success', $submitNow
+            ? 'Application submitted. It is now in Vendigo’s review queue.'
+            : 'Draft updated. It has not been sent to Vendigo.');
     }
 
     public function submit(Request $request, MachinePlacementApplication $application, PlacementTransitionService $transitions): RedirectResponse
@@ -111,9 +129,20 @@ class PlacementApplicationController extends Controller
         abort_unless($request->user()->can('submit', $application), 403);
         Validator::make($application->toArray(), PlacementApplicationRequest::submissionRules())->validate();
         $transitions->change($application, 'submitted', $request->user(), 'Application submitted to Vendigo.', attributes: ['submitted_at' => now()]);
-        Notification::send(User::where('role', 'admin')->get(), new PlacementUpdateNotification($application, 'A new machine placement request needs review.'));
+        $this->notifyAdmins($application);
 
         return redirect()->route('applications.show', $application)->with('success', 'Application submitted. We will review the site.');
+    }
+
+    /** The committed request remains visible in the admin queue even if notification delivery fails. */
+    private function notifyAdmins(MachinePlacementApplication $application): void
+    {
+        try {
+            Notification::send(User::where('role', 'admin')->get(),
+                new PlacementUpdateNotification($application, 'A new machine placement request needs review.'));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     public function withdraw(Request $request, MachinePlacementApplication $application, PlacementTransitionService $transitions): RedirectResponse

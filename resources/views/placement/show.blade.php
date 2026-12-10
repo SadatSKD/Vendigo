@@ -3,8 +3,9 @@
 @section('breadcrumb', 'PLACEMENT REQUESTS / '.$application->reference)
 @section('content')
 @php($mapKey = config('services.google_maps.browser_key'))
-<x-v.page-header eyebrow="Site review" :title="$application->venue_name" :subtitle="$application->reference.' · '.$application->label()">
-    <x-slot:actions><a class="btn btn-dark" href="{{ route('placement.index') }}">All requests</a>@if($application->machine)<a class="btn btn-lime" href="{{ route('machines.show', $application->machine) }}">View machine</a>@endif</x-slot:actions>
+@php($isOperator = Auth::user()->role === 'operator')
+<x-v.page-header :eyebrow="$isOperator ? 'Site assessment' : 'Placement decision'" :title="$application->venue_name" :subtitle="$application->reference.' · '.$application->label()">
+    <x-slot:actions><a class="btn btn-dark" href="{{ route('placement.index') }}">{{ $isOperator ? 'Assessment queue' : 'All requests' }}</a>@if($application->machine)<a class="btn btn-lime" href="{{ route('machines.show', $application->machine) }}">View machine</a>@endif</x-slot:actions>
 </x-v.page-header>
 <div class="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(17rem,1fr)]">
     <section class="min-w-0">
@@ -27,7 +28,7 @@
             @if($application->image_url)<img src="{{ $application->image_url }}" alt="Proposed machine site" class="mt-6 max-h-96 w-full rounded-xl object-cover">@endif
         </div>
 
-        <x-v.section title="Next action" subtitle="Only permitted transitions are shown" />
+        <x-v.section :title="$isOperator ? 'Assessment actions' : 'Decision and installation'" :subtitle="$isOperator ? 'Record the site review and visit; an admin makes the final decision.' : 'Only permitted actions for this stage are shown.'" />
         <div class="panel space-y-5 p-5 sm:p-6">
             @if($application->status === 'submitted')
                 <form method="POST" action="{{ route('placement.review', $application) }}" class="space-y-3">@csrf<input type="hidden" name="action" value="start"><label class="field-label">Internal review note (optional)<textarea class="field min-h-20" name="internal_note" maxlength="2000"></textarea></label><button class="btn btn-lime">Start review</button></form>
@@ -42,6 +43,7 @@
             @endif
             @if(Auth::user()->role === 'admin' && $application->status === 'approved')<form method="POST" action="{{ route('placement.schedule', $application) }}" class="space-y-3">@csrf<label class="field-label">Installation date and time (Bangladesh)<input class="field" type="datetime-local" name="installation_at" required></label><button class="btn btn-lime">Schedule installation</button></form>@endif
             @if(Auth::user()->role === 'admin' && $application->status === 'installation_scheduled')<div class="space-y-3"><p class="text-sm text-zinc-300">Installation scheduled for {{ $application->installation_at?->timezone('Asia/Dhaka')->format('j M Y, g:i A') }} BD time.</p><a class="btn btn-lime" href="{{ route('machines.create', ['application' => $application->id]) }}">Install and configure machine</a></div>@endif
+            @if($isOperator && in_array($application->status, ['approved', 'installation_scheduled'], true))<p class="text-sm text-zinc-300">The admin has completed the placement decision. Installation planning is handled by the admin. You can view the outcome and activity below.</p>@endif
             @if(in_array($application->status, ['installed','rejected','withdrawn'], true))<p class="text-sm text-zinc-400">This request has no further review actions.</p>@endif
         </div>
     </section>

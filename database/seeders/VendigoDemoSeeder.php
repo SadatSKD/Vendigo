@@ -47,10 +47,11 @@ class VendigoDemoSeeder extends Seeder
             foreach ($products as $j => $product) {
                 // A mix of healthy, low and empty slots so alerts show up straight away.
                 $quantity = [18, 2, 0, 12, 4, 15][($i + $j) % 6];
-                MachineProductStock::firstOrCreate(
+                $stock = MachineProductStock::firstOrCreate(
                     ['vending_machine_id' => $machine->id, 'product_id' => $product->id],
                     ['quantity' => $quantity, 'capacity' => 20]
                 );
+                if ($stock->wasRecentlyCreated) app(\App\Services\MachineStockService::class)->recordInitial($stock);
             }
         }
 

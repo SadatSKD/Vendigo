@@ -9,6 +9,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class MachinePlacementApplication extends Model
 {
     public const STATUSES = ['draft', 'submitted', 'under_review', 'site_visit_scheduled', 'approved', 'rejected', 'installation_scheduled', 'installed', 'withdrawn'];
+    public const OPEN_STATUSES = ['submitted', 'under_review', 'site_visit_scheduled', 'approved', 'installation_scheduled'];
+    // Operators assess sites through the visit stage. Later stages belong to the admin workflow.
+    public const ASSESSMENT_STATUSES = ['submitted', 'under_review', 'site_visit_scheduled'];
     public const VENUE_TYPES = ['office', 'university', 'hospital', 'residential', 'retail', 'other'];
     public const VISITOR_BANDS = ['under_50', '50_149', '150_299', '300_plus', 'unsure'];
     public const PRODUCT_PREFERENCES = ['snacks', 'drinks', 'healthy', 'coffee', 'other'];

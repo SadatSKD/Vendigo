@@ -34,6 +34,65 @@ class MachinePlacementApplicationTest extends TestCase
         return $application;
     }
 
+    public function test_submitted_request_appears_on_admin_overview_and_review_queue(): void
+    {
+        $host = User::factory()->create(['role' => 'site_host']);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($host)->post(route('applications.store'), $this->completeSite())->assertRedirect();
+        $application = MachinePlacementApplication::firstOrFail();
+
+        // Saving a draft is private to its applicant; the admin queue starts at submission.
+        $this->actingAs($admin)->get(route('dashboard'))->assertOk()
+            ->assertViewHas('newRequestCount', 0)->assertDontSee($application->reference);
+        $this->actingAs($host)->post(route('applications.submit', $application))
+            ->assertRedirect(route('applications.show', $application));
+
+        $this->actingAs($admin)->get(route('dashboard'))->assertOk()
+            ->assertViewHas('newRequestCount', 1)->assertViewHas('openRequestCount', 1)
+            ->assertSee($application->reference)->assertSee('Banani Office')
+            ->assertSee(route('placement.show', $application));
+        $this->get(route('placement.index', ['status' => 'submitted']))->assertOk()
+            ->assertSee($application->reference);
+        $this->assertDatabaseHas('notifications', ['notifiable_id' => $admin->id]);
+
+        $this->post(route('placement.review', $application), ['action' => 'start'])->assertRedirect();
+        $this->get(route('dashboard'))->assertOk()
+            ->assertViewHas('newRequestCount', 0)->assertViewHas('openRequestCount', 1);
+    }
+
+    public function test_complete_form_can_submit_in_one_step_while_incomplete_form_stays_unsent(): void
+    {
+        $host = User::factory()->create(['role' => 'site_host']);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($host)->post(route('applications.store'), [
+            'venue_name' => 'Incomplete site', 'intent' => 'submit',
+        ])->assertSessionHasErrors('address');
+        $this->assertDatabaseCount('machine_placement_applications', 0);
+
+        $this->post(route('applications.store'), $this->completeSite() + ['intent' => 'submit'])
+            ->assertRedirect();
+        $application = MachinePlacementApplication::firstOrFail();
+        $this->assertSame('submitted', $application->status);
+        $this->assertNotNull($application->submitted_at);
+        $this->assertSame(2, $application->events()->count());
+        $this->assertDatabaseHas('notifications', ['notifiable_id' => $admin->id]);
+        $this->actingAs($admin)->get(route('dashboard'))->assertViewHas('newRequestCount', 1);
+    }
+
+    public function test_editing_a_draft_can_submit_the_updated_details_in_one_step(): void
+    {
+        $host = User::factory()->create(['role' => 'user']);
+        $this->actingAs($host)->post(route('applications.store'), ['venue_name' => 'First draft'])->assertRedirect();
+        $application = MachinePlacementApplication::firstOrFail();
+
+        $this->patch(route('applications.update', $application), $this->completeSite() + ['intent' => 'submit'])
+            ->assertRedirect(route('applications.show', $application));
+        $this->assertSame('submitted', $application->fresh()->status);
+        $this->assertSame('Banani Office', $application->fresh()->venue_name);
+        $this->assertSame(2, $application->events()->count());
+    }
+
     public function test_public_registration_creates_a_site_host_and_older_customers_can_open_applications(): void
     {
         $this->post('/register', ['name' => 'New Host', 'email' => 'host@example.com', 'password' => 'password', 'password_confirmation' => 'password'])
@@ -166,6 +225,32 @@ class MachinePlacementApplicationTest extends TestCase
             ->assertOk()->assertSee($submitted->reference)->assertDontSee('Hidden Site');
         $this->actingAs($operator)->get(route('placement.index', ['submitted_to' => now()->subDay()->format('Y-m-d')]))
             ->assertOk()->assertDontSee($submitted->reference);
+    }
+
+    public function test_operator_assessment_queue_differs_from_admin_placement_queue(): void
+    {
+        $host = User::factory()->create(['role' => 'site_host']);
+        $operator = User::factory()->create(['role' => 'operator']);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $newSite = $this->submittedApplication($host);
+        $installingSite = $this->submittedApplication($host);
+        $installingSite->update(['status' => 'installation_scheduled', 'installation_at' => now()->addDay()]);
+
+        // The operator's badge and default list count only sites that still need field assessment.
+        $this->actingAs($operator)->get(route('placement.index'))->assertOk()
+            ->assertSee('Site assessments')->assertSee('Need assessment')
+            ->assertSee($newSite->reference)->assertDontSee($installingSite->reference);
+        $this->get(route('placement.index', ['status' => 'all']))->assertOk()
+            ->assertSee($installingSite->reference)->assertSee('View outcome');
+        $this->get(route('placement.show', $installingSite))->assertOk()
+            ->assertSee('Installation planning is handled by the admin.')
+            ->assertDontSee('Install and configure machine');
+
+        $this->actingAs($admin)->get(route('placement.index'))->assertOk()
+            ->assertSee('Placement requests')->assertSee('Installation pipeline')
+            ->assertSee($newSite->reference)->assertSee($installingSite->reference);
+        $this->get(route('placement.show', $installingSite))->assertOk()
+            ->assertSee('Install and configure machine');
     }
 
     public function test_visit_schedule_uses_bangladesh_time_and_activation_requires_stock(): void
